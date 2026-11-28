@@ -2,6 +2,10 @@ package auth
 
 import (
 	"context"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -61,5 +65,17 @@ func TestDerefOr(t *testing.T) {
 	v := "x"
 	if got := derefOr(&v); got != "x" {
 		t.Fatalf("derefOr(&\"x\") = %q, want x", got)
+	}
+}
+
+func TestGenericAPIError_HidesDetail(t *testing.T) {
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodPost, "/auth/signinup/code", nil)
+	GenericAPIError(errors.New(`parse ":///secret-key/public": missing protocol scheme`), req, rec)
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("status = %d, want 500", rec.Code)
+	}
+	if body := rec.Body.String(); strings.Contains(body, "secret-key") || strings.Contains(body, "parse") {
+		t.Fatalf("body leaks the error detail: %s", body)
 	}
 }

@@ -142,6 +142,7 @@ func InitPasswordless(cfg Config) error {
 			passwordless.Init(plConfig),
 			session.Init(nil),
 		},
+		OnSuperTokensAPIError: GenericAPIError,
 	})
 }
 
@@ -255,4 +256,15 @@ func derefOr(s *string) string {
 		return ""
 	}
 	return *s
+}
+
+// GenericAPIError is the SDK's OnSuperTokensAPIError hook. The SDK's default
+// writes err.Error() into the 500 body, which leaks internals to the browser
+// (e.g. a misconfigured core URL echoed the API key). Log the detail
+// server-side and answer with a fixed message instead.
+func GenericAPIError(err error, req *http.Request, res http.ResponseWriter) {
+	slog.Error("supertokens api error", "method", req.Method, "path", req.URL.Path, "error", err)
+	res.Header().Set("Content-Type", "application/json")
+	res.WriteHeader(http.StatusInternalServerError)
+	_, _ = res.Write([]byte(`{"message":"Something went wrong signing in. Please try again."}`))
 }
