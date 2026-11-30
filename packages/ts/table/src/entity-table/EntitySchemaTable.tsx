@@ -13,6 +13,7 @@ import {
   ArrowUp,
   ChevronRight,
   Dot,
+  GripVertical,
   Loader2,
   MoreHorizontal,
   Plus,
@@ -91,6 +92,9 @@ const MAX_COL_WIDTH = 600;
 // be dragged; added into the table's total width calc so the
 // fixed-layout table sums correctly.
 const CHECKBOX_COL_WIDTH = 40;
+// Leading drag-handle gutter, rendered only when the list is reorderable
+// (onReorder set, no grouping). Sits before the checkbox gutter.
+const HANDLE_COL_WIDTH = 32;
 const ACTIONS_COL_WIDTH = 40;
 
 // TanStack Table requires a data array. We only lean on it for
@@ -178,7 +182,34 @@ const CellRenderContext = createContext<{
   pinnedRightKey?: string | null;
   // The list's whole-row activation (EntitySchemaTableProps.onRowClick).
   onRowClick?: (row: unknown) => void;
+  // Row reordering (EntitySchemaTableProps.onReorder). Set only when the list
+  // is reorderable (onReorder given, no grouping) — rows then render the
+  // leading drag-handle cell and accept native HTML5 drops.
+  reorder?: ReorderState;
 }>({});
+
+// ReorderState — what a Row needs to take part in drag / keyboard reordering.
+// `keys` is the current order (rowKey over the rows); `move` reports a new
+// order to the consumer; dragKey / dropKey drive the drag + drop-indicator
+// attributes.
+interface ReorderState {
+  keys: string[];
+  dragKey: string | null;
+  dropKey: string | null;
+  setDragKey: (key: string | null) => void;
+  setDropKey: (key: string | null) => void;
+  // Move `from` into `to`'s place (the rows between shift by one).
+  move: (from: string, to: string) => void;
+}
+
+// reorderKeys returns keys with `from` moved into `to`'s index.
+export function reorderKeys(keys: ReadonlyArray<string>, from: string, to: string): string[] {
+  const out = keys.filter((k) => k !== from);
+  const at = keys.indexOf(to);
+  if (at < 0 || !keys.includes(from) || from === to) return [...keys];
+  out.splice(at, 0, from);
+  return out;
+}
 
 export interface EntitySchemaTableProps<T> {
   title: string;
@@ -269,6 +300,19 @@ export interface EntitySchemaTableProps<T> {
   // Replaces the default spinner + "Loading more…" in the infinite-scroll
   // row while the next page is fetched (e.g. skeleton rows).
   loadingMore?: ReactNode;
+  // When set, the flat (ungrouped) list is reorderable: a leading drag-handle
+  // column appears and dragging a row by its handle (native HTML5 DnD) or
+  // pressing ArrowUp / ArrowDown on the focused handle calls this with the
+  // full new key order (rowKey over the rows). The consumer persists it and
+  // passes the reordered rows back. Ignored while grouping is active, and
+  // disables row virtualization (reorderable lists are short).
+  onReorder?: (orderedKeys: string[]) => void;
+  // false → no column header row (nor the skeleton's), for headerless
+  // card-style lists. Defaults to true.
+  showHeader?: boolean;
+  // Replaces the built-in empty state (icon / title / description) shown when
+  // the list is genuinely empty: no rows, not loading, no active filters.
+  emptyState?: ReactNode;
 }
 
 // assignRef writes an element into a callback or object ref.
@@ -316,6 +360,9 @@ export function EntitySchemaTable<T>({
   onScroll,
   scrollRef,
   loadingMore,
+  onReorder,
+  showHeader = true,
+  emptyState,
 }: EntitySchemaTableProps<T>) {
   const navigate = useNavigate();
   const { openModal, activeId } = useModals();
@@ -498,9 +545,39 @@ export function EntitySchemaTable<T>({
   // Selection column can be turned off (e.g. the codes list, which is a
   // build-a-quote surface, not a bulk-select one). Default on.
   const selectable = selectableProp ?? true;
-  // Left offset for the pinned-left column: sits after the checkbox gutter
-  // only when selection is on.
-  const pinnedLeftOffset = selectable ? CHECKBOX_COL_WIDTH : 0;
+  // Reordering applies to the flat list only (a grouped view has no single
+  // order to rearrange).
+  const reorderable = !!onReorder && !tableSettings.groupBy && !tableSettings.subGroupBy;
+  const handleWidth = reorderable ? HANDLE_COL_WIDTH : 0;
+  // Left offset for the pinned-left column: sits after the handle gutter (when
+  // reorderable) and the checkbox gutter (when selection is on).
+  const pinnedLeftOffset = handleWidth + (selectable ? CHECKBOX_COL_WIDTH : 0);
+  const [dragKey, setDragKey] = useState<string | null>(null);
+  const [dropKey, setDropKey] = useState<string | null>(null);
+  const rowKeys = useMemo(
+    () =>
+      reorderable
+        ? rows.map((r) => rowKey(r)).filter((k): k is string => typeof k === 'string')
+        : [],
+    [reorderable, rows, rowKey],
+  );
+  const reorder = useMemo<ReorderState | undefined>(
+    () =>
+      reorderable && onReorder
+        ? {
+            keys: rowKeys,
+            dragKey,
+            dropKey,
+            setDragKey,
+            setDropKey,
+            move: (from, to) => {
+              const next = reorderKeys(rowKeys, from, to);
+              if (next.some((k, i) => k !== rowKeys[i])) onReorder(next);
+            },
+          }
+        : undefined,
+    [reorderable, onReorder, rowKeys, dragKey, dropKey],
+  );
 
   // Ordering is server-side. tableSettings.orderBy feeds the list
   // endpoint's order_by query param (via useEntityList); the rows
@@ -528,7 +605,7 @@ export function EntitySchemaTable<T>({
 
   // +2 for the leading select checkbox column and trailing actions
   // column — group-header rows colspan across all of them.
-  const columnSpan = visibleColumns.length + 2;
+  const columnSpan = visibleColumns.length + 2 + (reorderable ? 1 : 0);
 
   // Row selection is local UI state; the loaded id set drives the
   // header checkbox's tri-state. Bulk actions will read this out
@@ -912,7 +989,10 @@ export function EntitySchemaTable<T>({
   // managing sticky group headers inside the virtualizer, which
   // isn't worth the complexity for the typical group-view size.
   const shouldVirtualize =
-    !tableSettings.groupBy && !tableSettings.subGroupBy && orderedRows.length >= VIRT_THRESHOLD;
+    !reorderable &&
+    !tableSettings.groupBy &&
+    !tableSettings.subGroupBy &&
+    orderedRows.length >= VIRT_THRESHOLD;
   const rowVirtualizer = useVirtualizer({
     count: orderedRows.length,
     getScrollElement: () => containerEl,
@@ -1188,6 +1268,7 @@ export function EntitySchemaTable<T>({
         selectable,
         pinnedRightKey,
         onRowClick: onRowClick as ((row: unknown) => void) | undefined,
+        reorder,
       }}
     >
     <RenderRowActionsContext.Provider value={renderRowActions}>
@@ -1211,13 +1292,19 @@ export function EntitySchemaTable<T>({
           // previous rows, but when the previous result was itself empty (e.g.
           // clearing a filter that matched nothing) there are no rows to keep,
           // so the skeleton stands in instead of an empty-state flash.
-          <TableSkeleton columns={visibleColumns} />
+          <TableSkeleton
+            columns={visibleColumns}
+            showHeader={showHeader}
+            handle={reorderable}
+          />
         ) : orderedRows.length === 0 && Object.keys(activeFilters).length === 0 ? (
           // Genuinely empty (no active filters) → cairn's full empty state.
           // When the list is empty because of an active filter, fall through to
           // the table so the column headers stay (deviation from cairn, which
           // drops them); the body shows a "no matches" note instead.
-          <EmptyState icon={emptyIcon} title={emptyTitle} description={emptyDescription} />
+          (emptyState ?? (
+            <EmptyState icon={emptyIcon} title={emptyTitle} description={emptyDescription} />
+          ))
         ) : (
           <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
             {/* Subtle top progress bar while refetching on
@@ -1249,6 +1336,7 @@ export function EntitySchemaTable<T>({
                       tableLayout: 'fixed',
                       width:
                         rtTable.getCenterTotalSize() +
+                        handleWidth +
                         (selectable ? CHECKBOX_COL_WIDTH : 0) +
                         actionsWidth,
                     }
@@ -1264,14 +1352,27 @@ export function EntitySchemaTable<T>({
               box-shadow on each cell — zero layout impact — so the
               thead is exactly h-10 (40px) and the sticky group at
               top-40 lands flush. */}
+              {showHeader ? (
               <TableHeader className="[&_tr]:border-b-0">
                 <TableRow className="group/thead border-b-0">
+                  {reorderable && (
+                    <TableHead
+                      style={{
+                        width: HANDLE_COL_WIDTH,
+                        minWidth: HANDLE_COL_WIDTH,
+                        left: 0,
+                        boxShadow: stickyHeaderBoxShadow(false, false),
+                      }}
+                      className="sticky top-0 z-40 h-10 bg-background px-0"
+                      aria-label="Reorder"
+                    />
+                  )}
                   {selectable && (
                   <TableHead
                     style={{
                       width: CHECKBOX_COL_WIDTH,
                       minWidth: CHECKBOX_COL_WIDTH,
-                      left: 0,
+                      left: handleWidth,
                       // Header rows compose two layered shadows: the
                       // 1px inset bottom-border under the thead, plus a
                       // soft 6px right-edge shadow when this is the
@@ -1483,6 +1584,7 @@ export function EntitySchemaTable<T>({
                   />
                 </TableRow>
               </TableHeader>
+              ) : null}
               <TableBody>
                 {orderedRows.length === 0 ? (
                   // Reached only in the settled filtered-empty case (load /
@@ -1973,11 +2075,24 @@ function Row<T>({
     selectable: ctxSelectable,
     pinnedRightKey,
     onRowClick,
+    reorder,
   } = useContext(CellRenderContext);
   const selectable = ctxSelectable ?? true;
-  // Left offset for the pinned-left cell: after the checkbox gutter only when
-  // selection is on.
-  const pinnedLeftOffset = selectable ? CHECKBOX_COL_WIDTH : 0;
+  const handleWidth = reorder ? HANDLE_COL_WIDTH : 0;
+  // Left offset for the pinned-left cell: after the handle gutter (when
+  // reorderable) and the checkbox gutter (when selection is on).
+  const pinnedLeftOffset = handleWidth + (selectable ? CHECKBOX_COL_WIDTH : 0);
+  // The row is draggable only while the pointer is down on its handle, so a
+  // drag elsewhere (text selection, a link) behaves as usual.
+  const [armed, setArmed] = useState(false);
+  const canReorder = !!reorder && rowId !== undefined;
+  const dragging = canReorder && reorder?.dragKey === rowId;
+  const dropTarget =
+    canReorder && reorder?.dragKey && reorder.dragKey !== rowId && reorder.dropKey === rowId
+      ? reorder.keys.indexOf(reorder.dragKey) < reorder.keys.indexOf(rowId as string)
+        ? 'after'
+        : 'before'
+      : undefined;
 
   // Sticky cells need a fully OPAQUE background so non-sticky
   // content can't bleed through during horizontal scroll. The row's
@@ -2033,6 +2148,54 @@ function Row<T>({
       data-testid="entity-row"
       data-index={virtualIndex}
       ref={measureRef}
+      // Reordering (onReorder): native HTML5 DnD, armed from the handle.
+      draggable={canReorder && armed ? true : undefined}
+      data-dragging={dragging ? 'true' : undefined}
+      data-drop-target={dropTarget}
+      onDragStart={
+        canReorder
+          ? (e) => {
+              if (!armed) {
+                e.preventDefault();
+                return;
+              }
+              e.dataTransfer?.setData?.('text/plain', rowId as string);
+              if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+              reorder?.setDragKey(rowId as string);
+            }
+          : undefined
+      }
+      onDragOver={
+        canReorder
+          ? (e) => {
+              if (!reorder?.dragKey) return;
+              e.preventDefault();
+              if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+              if (reorder.dropKey !== rowId) reorder.setDropKey(rowId as string);
+            }
+          : undefined
+      }
+      onDrop={
+        canReorder
+          ? (e) => {
+              e.preventDefault();
+              const from = reorder?.dragKey;
+              reorder?.setDragKey(null);
+              reorder?.setDropKey(null);
+              setArmed(false);
+              if (from && from !== rowId) reorder?.move(from, rowId as string);
+            }
+          : undefined
+      }
+      onDragEnd={
+        canReorder
+          ? () => {
+              setArmed(false);
+              reorder?.setDragKey(null);
+              reorder?.setDropKey(null);
+            }
+          : undefined
+      }
       // Whole-row activation (onRowClick): the row is focusable and Enter or
       // a click anywhere that isn't an interactive child opens it. (Space
       // stays the selection toggle.)
@@ -2078,11 +2241,52 @@ function Row<T>({
         // the left-edge accent inside the leading sticky cell
         // (FOCUS_ACCENT_LEFT below).
         focused && !selected && '!bg-(--row-bg-focused) hover:!bg-(--row-bg-focused-hover)',
+        // Reorder feedback: the dragged row dims; the drop target shows a 2px
+        // primary line on the side the row will land.
+        dragging && 'opacity-50',
+        dropTarget === 'before' && 'shadow-[inset_0_2px_0_var(--primary)]',
+        dropTarget === 'after' && 'shadow-[inset_0_-2px_0_var(--primary)]',
       )}
     >
+      {reorder && (
+        <td
+          style={{ width: HANDLE_COL_WIDTH, minWidth: HANDLE_COL_WIDTH, left: 0 }}
+          className={cn('sticky z-10 p-0 align-middle', stickyBg)}
+        >
+          {canReorder ? (
+            <button
+              type="button"
+              aria-label="Drag to reorder"
+              data-testid="row-drag-handle"
+              className="flex h-8 w-full cursor-grab items-center justify-center rounded-sm text-text-muted outline-none hover:text-text focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing"
+              onMouseDown={() => setArmed(true)}
+              onPointerDown={() => setArmed(true)}
+              onMouseUp={() => setArmed(false)}
+              onPointerUp={() => setArmed(false)}
+              onKeyDown={(e) => {
+                if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+                if (!reorder || rowId === undefined) return;
+                e.preventDefault();
+                e.stopPropagation();
+                const i = reorder.keys.indexOf(rowId);
+                const j = e.key === 'ArrowUp' ? i - 1 : i + 1;
+                const target = reorder.keys[j];
+                if (i < 0 || target === undefined) return;
+                reorder.move(rowId, target);
+                // Keep focus on this handle once the consumer re-renders the
+                // moved row (rows are keyed by id, so React moves the node).
+                const btn = e.currentTarget;
+                requestAnimationFrame(() => btn.isConnected && btn.focus());
+              }}
+            >
+              <GripVertical className="size-4" aria-hidden />
+            </button>
+          ) : null}
+        </td>
+      )}
       {selectable && (
       <td
-        style={{ width: CHECKBOX_COL_WIDTH, minWidth: CHECKBOX_COL_WIDTH, left: 0 }}
+        style={{ width: CHECKBOX_COL_WIDTH, minWidth: CHECKBOX_COL_WIDTH, left: handleWidth }}
         className={cn('sticky z-10 p-1 align-middle', stickyBg, checkboxShadow)}
       >
         <div
@@ -2288,12 +2492,28 @@ function groupingLabels(columns: ReadonlyArray<Column>): Map<string, Map<string,
 const SKELETON_ROW_COUNT = 30;
 const SKELETON_BAR_WIDTHS = ['w-16', 'w-24', 'w-20', 'w-32', 'w-16', 'w-28', 'w-20', 'w-24'];
 
-function TableSkeleton({ columns }: { columns: ReadonlyArray<Column> }) {
+function TableSkeleton({
+  columns,
+  showHeader = true,
+  handle = false,
+}: {
+  columns: ReadonlyArray<Column>;
+  showHeader?: boolean;
+  // Render the reorder handle gutter (onReorder lists) so columns line up.
+  handle?: boolean;
+}) {
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-auto rounded-md border border-border">
       <Table className="[&_td]:border-b-0 [&_tr]:border-b-0 [&_tr:last-child_td]:border-b-0">
+        {showHeader ? (
         <TableHeader className="[&_tr]:border-b-0">
           <TableRow className="border-b-0">
+            {handle ? (
+              <TableHead
+                style={{ width: HANDLE_COL_WIDTH, minWidth: HANDLE_COL_WIDTH }}
+                className="h-10 bg-background shadow-[inset_0_-1px_0_var(--border)]"
+              />
+            ) : null}
             <TableHead
               style={{ width: CHECKBOX_COL_WIDTH, minWidth: CHECKBOX_COL_WIDTH }}
               className="h-10 bg-background shadow-[inset_0_-1px_0_var(--border)]"
@@ -2313,6 +2533,7 @@ function TableSkeleton({ columns }: { columns: ReadonlyArray<Column> }) {
             />
           </TableRow>
         </TableHeader>
+        ) : null}
         <TableBody>
           {Array.from({ length: SKELETON_ROW_COUNT }).map((_, rowIdx) => (
             <TableRow
@@ -2320,6 +2541,12 @@ function TableSkeleton({ columns }: { columns: ReadonlyArray<Column> }) {
               key={rowIdx}
               className="border-b border-border"
             >
+              {handle ? (
+                <TableCell
+                  style={{ width: HANDLE_COL_WIDTH, minWidth: HANDLE_COL_WIDTH }}
+                  className="h-9 px-0"
+                />
+              ) : null}
               <TableCell
                 style={{ width: CHECKBOX_COL_WIDTH, minWidth: CHECKBOX_COL_WIDTH }}
                 className="h-9 px-0"
