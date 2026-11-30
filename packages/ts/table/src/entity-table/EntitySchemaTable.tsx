@@ -159,6 +159,9 @@ export function shouldOpenBulkMenu(
 // so the action config never has to thread through the virtualized/grouped row
 // layers. null → no actions menu for this list.
 const RenderRowActionsContext = createContext<((row: unknown) => ReactNode) | null>(null);
+// Width of the trailing actions column (ACTIONS_COL_WIDTH unless the list set
+// rowActionsWidth for its own renderRowActions).
+const ActionsWidthContext = createContext<number>(ACTIONS_COL_WIDTH);
 
 // Cell rendering config (per-column render overrides + injected cell types),
 // provided by EntitySchemaTable and consumed by Row via context so it doesn't
@@ -227,6 +230,11 @@ export interface EntitySchemaTableProps<T> {
   // When set, each row gets a "⋯" actions menu (Copy ID / Edit / Set status /
   // Delete) built from this config. See RowActionsConfig.
   rowActions?: RowActionsConfig<T>;
+  // Custom content for the trailing actions column instead of the "⋯" menu
+  // (e.g. a row's own edit / delete IconActions). Wins over rowActions.
+  renderRowActions?: (row: T) => ReactNode;
+  // Width of the trailing actions column when renderRowActions is set.
+  rowActionsWidth?: number;
   // Per-column render escape hatch (keyed by Column.key). When a column has an
   // entry, the table renders `override(row)` inside a cell instead of dispatching
   // to a schema cell type — for arbitrary typed cells (badges, avatars, action
@@ -273,6 +281,8 @@ export function EntitySchemaTable<T>({
   chartDefinitionId,
   onNew,
   rowActions,
+  renderRowActions: customRowActions,
+  rowActionsWidth,
   cellOverrides,
   cellRegistry,
   registerBulkCommand,
@@ -321,7 +331,9 @@ export function EntitySchemaTable<T>({
 
   // The per-row "⋯" trigger: opens the actions menu scoped to that one row
   // (Copy ID / Edit / Set status / Add tag / Delete) — no dropdown.
+  const actionsWidth = customRowActions ? (rowActionsWidth ?? ACTIONS_COL_WIDTH) : ACTIONS_COL_WIDTH;
   const renderRowActions = useMemo<((row: unknown) => ReactNode) | null>(() => {
+    if (customRowActions) return (r) => customRowActions(r as T);
     if (!rowActions) return null;
     return (r) => {
       const row = r as T;
@@ -342,7 +354,7 @@ export function EntitySchemaTable<T>({
         </Button>
       );
     };
-  }, [rowActions, rowKey, openActionsMenu]);
+  }, [customRowActions, rowActions, rowKey, openActionsMenu]);
 
   const lockedKeys = useMemo(() => new Set(Object.keys(lockedFilters ?? {})), [lockedFilters]);
   const allFilterFields = useMemo(() => schemaToFilterFields(schema), [schema]);
@@ -1112,6 +1124,7 @@ export function EntitySchemaTable<T>({
       }}
     >
     <RenderRowActionsContext.Provider value={renderRowActions}>
+    <ActionsWidthContext.Provider value={actionsWidth}>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 p-4 pt-1">
         {error ? (
           <Banner variant="danger" title={`Failed to load ${title.toLowerCase()}`}>
@@ -1170,7 +1183,7 @@ export function EntitySchemaTable<T>({
                       width:
                         rtTable.getCenterTotalSize() +
                         (selectable ? CHECKBOX_COL_WIDTH : 0) +
-                        ACTIONS_COL_WIDTH,
+                        actionsWidth,
                     }
                   : undefined
               }
@@ -1250,7 +1263,7 @@ export function EntitySchemaTable<T>({
                     } else if (isPinnedRight) {
                       // Sits just inside the actions column and casts the
                       // right-edge shadow as content scrolls under it.
-                      headStyle.right = ACTIONS_COL_WIDTH;
+                      headStyle.right = actionsWidth;
                       headStyle.boxShadow = stickyHeaderBoxShadow(false, scrolledRight);
                     } else {
                       headStyle.boxShadow = stickyHeaderBoxShadow(false, false);
@@ -1388,8 +1401,8 @@ export function EntitySchemaTable<T>({
                   })}
                   <TableHead
                     style={{
-                      width: ACTIONS_COL_WIDTH,
-                      minWidth: ACTIONS_COL_WIDTH,
+                      width: actionsWidth,
+                      minWidth: actionsWidth,
                       right: 0,
                       // When a right-pinned column exists it owns the edge
                       // shadow; the actions column stays flush against it.
@@ -1510,6 +1523,7 @@ export function EntitySchemaTable<T>({
           </div>
         )}
       </div>
+    </ActionsWidthContext.Provider>
     </RenderRowActionsContext.Provider>
     </CellRenderContext.Provider>
   );
@@ -1880,6 +1894,7 @@ function Row<T>({
   // The list's per-row actions menu (Copy ID / Edit / Set status / Delete),
   // provided by EntitySchemaTable. null when the list wired no rowActions.
   const renderRowActions = useContext(RenderRowActionsContext);
+  const actionsWidth = useContext(ActionsWidthContext);
   // Per-column render overrides + injected cell types (see CellRenderContext).
   const { cellOverrides, cellRegistry, selectable: ctxSelectable, pinnedRightKey } =
     useContext(CellRenderContext);
@@ -2023,7 +2038,7 @@ function Row<T>({
             opts.style = { left: pinnedLeftOffset };
           } else if (col.key === pinnedRightKey) {
             opts.className = cn('sticky z-10', stickyBg, pinnedRightShadow);
-            opts.style = { right: ACTIONS_COL_WIDTH };
+            opts.style = { right: actionsWidth };
           }
           if (col.key === linkKey) opts.linkHref = detailHref;
           // Per-column render escape hatch + injected cell types.
@@ -2034,7 +2049,7 @@ function Row<T>({
         });
       })()}
       <td
-        style={{ width: ACTIONS_COL_WIDTH, minWidth: ACTIONS_COL_WIDTH, right: 0 }}
+        style={{ width: actionsWidth, minWidth: actionsWidth, right: 0 }}
         className={cn(
           'sticky z-10 p-1 text-right align-middle',
           stickyBg,
