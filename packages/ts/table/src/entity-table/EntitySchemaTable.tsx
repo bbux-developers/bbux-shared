@@ -23,6 +23,7 @@ import {
   type ComponentType,
   createContext,
   type ReactNode,
+  type Ref,
   useCallback,
   useContext,
   useEffect,
@@ -175,6 +176,8 @@ const CellRenderContext = createContext<{
   // Key of the column pinned to the right edge (just inside the actions
   // column), if any. null → no right-pinned column.
   pinnedRightKey?: string | null;
+  // The list's whole-row activation (EntitySchemaTableProps.onRowClick).
+  onRowClick?: (row: unknown) => void;
 }>({});
 
 export interface EntitySchemaTableProps<T> {
@@ -251,6 +254,28 @@ export interface EntitySchemaTableProps<T> {
   // floating bar are removed entirely — the list is not a bulk-select surface
   // (e.g. the codes quote-builder). Defaults to true.
   selectable?: boolean;
+  // When set, the whole row is one click / keyboard target (Enter on the
+  // focused <tr>, or on the j/k keyboard cursor) that calls this —
+  // e.g. a logs list opening a line's detail panel. Clicks on interactive
+  // children (the detail link, the checkbox, row actions) keep their own
+  // behaviour. Unset → rows are not clickable (the default).
+  onRowClick?: (row: T) => void;
+  // Called with the scroll container's scrollTop on every scroll, e.g. to
+  // pause a live tail while the user reads further down.
+  onScroll?: (scrollTop: number) => void;
+  // Receives the scroll container element (null while the skeleton / empty
+  // state shows instead), e.g. to scroll back to the top.
+  scrollRef?: Ref<HTMLDivElement>;
+  // Replaces the default spinner + "Loading more…" in the infinite-scroll
+  // row while the next page is fetched (e.g. skeleton rows).
+  loadingMore?: ReactNode;
+}
+
+// assignRef writes an element into a callback or object ref.
+function assignRef<E>(ref: Ref<E> | undefined, el: E | null) {
+  if (!ref) return;
+  if (typeof ref === 'function') ref(el);
+  else (ref as { current: E | null }).current = el;
 }
 
 export function EntitySchemaTable<T>({
@@ -287,9 +312,13 @@ export function EntitySchemaTable<T>({
   cellRegistry,
   registerBulkCommand,
   selectable: selectableProp,
+  onRowClick,
+  onScroll,
+  scrollRef,
+  loadingMore,
 }: EntitySchemaTableProps<T>) {
   const navigate = useNavigate();
-  const { openModal } = useModals();
+  const { openModal, activeId } = useModals();
   // Optional command-menu bridge (bbux wires it; tcms omits it → no-op).
   const setContextualHandler = registerBulkCommand ?? (() => {});
 
@@ -768,6 +797,18 @@ export function EntitySchemaTable<T>({
           e.preventDefault();
           setFocusedIndex(loadedIdsArray.length - 1);
           break;
+        case 'Enter': {
+          // Activate the keyboard-cursor row. Not while a modal owns the
+          // keyboard, not when the row itself already handled it, and not
+          // when Enter is aimed at some other control on the page.
+          if (!onRowClick || activeId || e.defaultPrevented) break;
+          if (isInteractive(e.target)) break;
+          const row = orderedRows[focusedIndex];
+          if (row === undefined) break;
+          e.preventDefault();
+          onRowClick(row);
+          break;
+        }
         case ' ':
         case 'x': {
           // Selection toggle — no-op when selection is off.
@@ -786,7 +827,18 @@ export function EntitySchemaTable<T>({
     }
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [focusedIndex, loadedIdsArray, selectRow, toggleAll, selectable, openBulkMenu, selectedIds.size]);
+  }, [
+    focusedIndex,
+    loadedIdsArray,
+    selectRow,
+    toggleAll,
+    selectable,
+    openBulkMenu,
+    selectedIds.size,
+    onRowClick,
+    activeId,
+    orderedRows,
+  ]);
 
   const focusedId = focusedIndex !== null ? loadedIdsArray[focusedIndex] : null;
 
@@ -812,9 +864,23 @@ export function EntitySchemaTable<T>({
   // re-renders, but state does, which is what we need to attach
   // scroll listeners exactly when the table mounts.
   const [containerEl, setContainerEl] = useState<HTMLDivElement | null>(null);
+  const scrollRefRef = useRef(scrollRef);
+  scrollRefRef.current = scrollRef;
   const containerRef = useCallback((el: HTMLDivElement | null) => {
     setContainerEl(el);
+    assignRef(scrollRefRef.current, el);
   }, []);
+  // Scroll observer for the consumer (onScroll). The latest handler is read
+  // through a ref so a new closure per render doesn't re-bind the listener.
+  const onScrollRef = useRef(onScroll);
+  onScrollRef.current = onScroll;
+  const observeScroll = Boolean(onScroll);
+  useEffect(() => {
+    if (!containerEl || !observeScroll) return;
+    const handler = () => onScrollRef.current?.(containerEl.scrollTop);
+    containerEl.addEventListener('scroll', handler, { passive: true });
+    return () => containerEl.removeEventListener('scroll', handler);
+  }, [containerEl, observeScroll]);
   const sentinelRef = useRef<HTMLTableRowElement | null>(null);
   useEffect(() => {
     if (!onLoadMore || !hasMore || isFetchingMore || !containerEl) return;
@@ -1121,6 +1187,7 @@ export function EntitySchemaTable<T>({
         cellRegistry,
         selectable,
         pinnedRightKey,
+        onRowClick: onRowClick as ((row: unknown) => void) | undefined,
       }}
     >
     <RenderRowActionsContext.Provider value={renderRowActions}>
@@ -1485,7 +1552,11 @@ export function EntitySchemaTable<T>({
                       colSpan={columnSpan}
                       className="h-8 p-0 shadow-[inset_0_1px_0_var(--border)]"
                     >
-                      {isFetchingMore ? (
+                      {isFetchingMore && loadingMore ? (
+                        <div className="sticky left-0 w-[100cqi]" data-slot="loading-more">
+                          {loadingMore}
+                        </div>
+                      ) : isFetchingMore ? (
                         // sticky left-0 + w-[100cqi] = pinned to the
                         // viewport's left edge with width = scroll
                         // container's inline size (set as a CSS query
@@ -1896,8 +1967,13 @@ function Row<T>({
   const renderRowActions = useContext(RenderRowActionsContext);
   const actionsWidth = useContext(ActionsWidthContext);
   // Per-column render overrides + injected cell types (see CellRenderContext).
-  const { cellOverrides, cellRegistry, selectable: ctxSelectable, pinnedRightKey } =
-    useContext(CellRenderContext);
+  const {
+    cellOverrides,
+    cellRegistry,
+    selectable: ctxSelectable,
+    pinnedRightKey,
+    onRowClick,
+  } = useContext(CellRenderContext);
   const selectable = ctxSelectable ?? true;
   // Left offset for the pinned-left cell: after the checkbox gutter only when
   // selection is on.
@@ -1957,8 +2033,33 @@ function Row<T>({
       data-testid="entity-row"
       data-index={virtualIndex}
       ref={measureRef}
+      // Whole-row activation (onRowClick): the row is focusable and Enter or
+      // a click anywhere that isn't an interactive child opens it. (Space
+      // stays the selection toggle.)
+      tabIndex={onRowClick ? 0 : undefined}
+      data-clickable={onRowClick ? 'true' : undefined}
+      onClick={
+        onRowClick
+          ? (e) => {
+              if (isInteractive(e.target, e.currentTarget)) return;
+              onRowClick(row);
+            }
+          : undefined
+      }
+      onKeyDown={
+        onRowClick
+          ? (e) => {
+              if (e.target !== e.currentTarget) return;
+              if (e.key !== 'Enter') return;
+              e.preventDefault();
+              onRowClick(row);
+            }
+          : undefined
+      }
       className={cn(
         'group relative',
+        onRowClick &&
+          'cursor-pointer focus-visible:bg-(--row-bg-hover) focus-visible:outline-none',
         // Selected rows paint with the OPAQUE --row-bg-selected
         // vars (defined per theme in index.css). Sticky cells
         // reference the same vars so the row and the pinned
@@ -2061,6 +2162,18 @@ function Row<T>({
       </td>
     </TableRow>
   );
+}
+
+// isInteractive — the event target is (inside) a control with its own
+// behaviour: a link, button, form field, checkbox or menu item. `within`
+// bounds the walk (the clickable row itself is not one of these).
+const INTERACTIVE =
+  'a,button,input,textarea,select,label,[role="button"],[role="checkbox"],[role="menuitem"],[role="option"],[role="switch"],[role="tab"]';
+function isInteractive(target: EventTarget | null, within?: Element): boolean {
+  if (!(target instanceof Element)) return false;
+  const hit = target.closest(INTERACTIVE);
+  if (!hit) return false;
+  return within ? within.contains(hit) && hit !== within : true;
 }
 
 // Group rows by the value at `path`, preserving insertion order so

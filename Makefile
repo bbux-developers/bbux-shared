@@ -4,7 +4,7 @@
 
 .DEFAULT_GOAL := help
 
-.PHONY: help install examples dev build clean package \
+.PHONY: help install examples dev build clean package test-ts \
         test-go test-go-integration lint-go tidy-go
 
 help: ## Show available targets
@@ -21,6 +21,11 @@ dev: examples ## Alias for `make examples`
 
 build: install ## Production-build the examples app (verifies everything compiles)
 	pnpm --filter @bbux/examples build
+
+# Vitest for every TS package that has a `test` script (PKG=<name> narrows to
+# one, e.g. PKG=table).
+test-ts: install ## Vitest for the TS packages (PKG=<name> for one, e.g. PKG=table)
+	pnpm -r $(if $(PKG),--filter @bbux/$(PKG),--filter './packages/ts/*') --if-present test
 
 clean: ## Remove all node_modules + build output
 	rm -rf node_modules packages/ts/*/node_modules examples/node_modules examples/dist
