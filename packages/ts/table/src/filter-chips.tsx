@@ -20,9 +20,13 @@ export interface FilterChipsProps {
   fields: ReadonlyArray<FilterField>;
   active: ActiveFilters;
   onChange: (next: ActiveFilters) => void;
+  /** What Clear does. Default: drop these chips (onChange({})). A page whose
+   *  filters go beyond the chips (e.g. a time range, a switch) passes its own
+   *  clear-all so one Clear resets everything. */
+  onClear?: () => void;
 }
 
-export function FilterChips({ fields, active, onChange }: FilterChipsProps) {
+export function FilterChips({ fields, active, onChange, onClear }: FilterChipsProps) {
   const [addOpen, setAddOpen] = useState(false);
   const userKeys = Object.keys(active);
   if (userKeys.length === 0) return null;
@@ -66,7 +70,7 @@ export function FilterChips({ fields, active, onChange }: FilterChipsProps) {
           variant="ghost"
           size="sm"
           className="ml-auto text-text-muted hover:text-text"
-          onClick={() => onChange({})}
+          onClick={onClear ?? (() => onChange({}))}
         >
           Clear
         </Button>
