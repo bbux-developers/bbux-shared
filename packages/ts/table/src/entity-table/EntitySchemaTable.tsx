@@ -313,6 +313,17 @@ export interface EntitySchemaTableProps<T> {
   // Replaces the built-in empty state (icon / title / description) shown when
   // the list is genuinely empty: no rows, not loading, no active filters.
   emptyState?: ReactNode;
+  // The count in the "End of list" footer, e.g. n => `${n} ${n === 1 ? 'user' : 'users'}`.
+  // Defaults to the count + the title lower-cased, with an "s" added when n
+  // isn't 1 (the title is usually singular: "User" → "2 users").
+  countLabel?: (n: number) => string;
+}
+
+export function defaultCountLabel(title: string, n: number): string {
+  const noun = title.toLowerCase();
+  const formatted = new Intl.NumberFormat('en-AU').format(n);
+  if (n === 1 || noun.endsWith('s')) return `${formatted} ${noun}`;
+  return `${formatted} ${noun}s`;
 }
 
 // assignRef writes an element into a callback or object ref.
@@ -362,6 +373,7 @@ export function EntitySchemaTable<T>({
   loadingMore,
   onReorder,
   showHeader = true,
+  countLabel,
   emptyState,
 }: EntitySchemaTableProps<T>) {
   const navigate = useNavigate();
@@ -1679,7 +1691,7 @@ export function EntitySchemaTable<T>({
                       <div className="sticky left-0 inline-flex w-[100cqi] items-center justify-center py-2 text-xs text-text-muted">
                         End of list
                         <Dot className="size-4 text-text-subtle" aria-hidden />
-                        {new Intl.NumberFormat('en-AU').format(rows.length)} {title.toLowerCase()}
+                        {countLabel ? countLabel(rows.length) : defaultCountLabel(title, rows.length)}
                       </div>
                     </td>
                   </tr>
