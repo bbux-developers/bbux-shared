@@ -52,12 +52,59 @@ export const registry = createRegistry([
   `fallback` while reading (or `loading`, if given), then each non-hidden block's
   component with `{...defaults, ...props}`; unknown types are skipped with a
   console warning; no page / a failed read keeps `fallback`.
-- `renderBlocks(blocks, registry)` — the same rendering, for previews/prerender.
+- `renderBlocks(blocks, registry)` — the same rendering, for previews/prerender
+  and the site's hardcoded fallback.
+- `useBlockPosition()`, `<BlockPositionProvider value>` and the `BlockPosition`
+  / `BlockNeighbour` types — see "Block position".
 - `isPreviewMode()`, `serializeRegistry(registry)`, `useBbuxPreview(path,
   registry, { color? })` and the `PreviewMessage` / `EditorMessage` /
   `SerializedBlockDefinition` types — see "Editor preview mode".
 - Types: `Block`, `PageData`, `FieldDef` (and each field kind), `LinkValue`,
   `ImageValue`, `BlockDefinition`.
+
+## Block position
+
+A block can read where it sits on the page, e.g. to draw a decorative connector
+into whatever block follows it:
+
+```tsx
+import { useBlockPosition } from '@bbux/site';
+
+function Steps({ items }: { items: { title: string }[] }) {
+  const { next } = useBlockPosition();
+  return (
+    <section>
+      <ol>{items.map((s) => <li key={s.title}>{s.title}</li>)}</ol>
+      {/* The pipe joins only blocks that accept one; it follows reorders/hides. */}
+      {next && next.type !== 'Footer' ? <div className="pipe" aria-hidden /> : null}
+    </section>
+  );
+}
+```
+
+`useBlockPosition()` → `{ index, count, prev?: { type, id }, next?: { type, id } }`.
+It's provided for every block that `renderBlocks` / `<BbuxPage>` render, for
+visitors and in the editor's preview. Positions count **visible blocks only**:
+hidden blocks (and types the registry doesn't have) are skipped, so the blocks
+either side of a hidden one see each other as `prev` / `next`; in preview mode a
+hidden block still shows as the striped placeholder but is nobody's neighbour.
+After the editor reorders blocks, every block re-renders with its new position.
+
+Outside a page it never throws: it returns `{ index: -1, count: 0 }`.
+
+**Fallback pages.** For positions on the site's hardcoded page too, render the
+fallback from a default block list through the same path (recommended):
+
+```tsx
+const homeBlocks: Block[] = [
+  { id: 'hero', type: 'Hero', props: {} },   // props {} → the block's defaults
+  { id: 'steps', type: 'Steps', props: {} },
+];
+<BbuxPage path="/" registry={registry} fallback={renderBlocks(homeBlocks, registry)} />
+```
+
+If a block must be rendered by hand, wrap it in
+`<BlockPositionProvider value={{ index, count, prev?, next? }}>`.
 
 ## Editor preview mode
 

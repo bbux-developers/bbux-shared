@@ -7,6 +7,7 @@ import {
   type ErrorInfo,
   type ReactNode,
 } from 'react';
+import { BlockPositionProvider, blockPositions } from '../block-position';
 import type { BlockRegistry } from '../registry';
 import type { Block } from '../types';
 import { DEFAULT_PREVIEW_COLOR, blockElement, createOverlay, measureBlock } from './overlay';
@@ -142,7 +143,9 @@ function scrollToBlock(id: string) {
 
 /** Render the editor's blocks with ids for the overlays, placeholders and error boundaries. */
 export function renderPreviewBlocks(blocks: readonly Block[], registry: BlockRegistry): ReactNode[] {
-  return blocks.map((block) => {
+  // Hidden blocks render as placeholders here but don't count as neighbours.
+  const positions = blockPositions(blocks, registry);
+  return blocks.map((block, i) => {
     const def = registry.get(block.type);
     const label = def?.label ?? block.type;
     let content: ReactNode;
@@ -154,7 +157,9 @@ export function renderPreviewBlocks(blocks: readonly Block[], registry: BlockReg
       const Block = def.component;
       content = (
         <BlockBoundary id={block.id} label={label} block={block}>
-          <Block {...def.defaults} {...block.props} />
+          <BlockPositionProvider value={positions[i]!}>
+            <Block {...def.defaults} {...block.props} />
+          </BlockPositionProvider>
         </BlockBoundary>
       );
     }

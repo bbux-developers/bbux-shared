@@ -1,4 +1,5 @@
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { BlockPositionProvider, blockPositions } from './block-position';
 import { fetchPage } from './fetch-page';
 import { renderPreviewBlocks, useBbuxPreview } from './preview/bbux-preview';
 import { isPreviewMode } from './preview/protocol';
@@ -69,18 +70,28 @@ function PublishedPage({ path, registry, fallback, loading, initialData, baseUrl
   return <>{renderBlocks(current.page.blocks, registry)}</>;
 }
 
-/** Render block instances through a registry (unknown and hidden ones skipped). */
+/**
+ * Render block instances through a registry (unknown and hidden ones skipped).
+ * Each block gets its `useBlockPosition()` among the rendered blocks. Sites can
+ * render their hardcoded fallback through this too, from a default block list.
+ */
 export function renderBlocks(blocks: readonly Block[], registry: BlockRegistry): ReactNode[] {
+  const positions = blockPositions(blocks, registry);
   const out: ReactNode[] = [];
-  for (const block of blocks) {
-    if (block.hidden) continue;
+  blocks.forEach((block, i) => {
+    if (block.hidden) return;
     const def = registry.get(block.type);
-    if (!def) {
+    const position = positions[i];
+    if (!def || !position) {
       console.warn(`@bbux/site: unknown block type "${block.type}" (block ${block.id}) skipped`);
-      continue;
+      return;
     }
     const Component = def.component;
-    out.push(<Component key={block.id} {...def.defaults} {...block.props} />);
-  }
+    out.push(
+      <BlockPositionProvider key={block.id} value={position}>
+        <Component {...def.defaults} {...block.props} />
+      </BlockPositionProvider>,
+    );
+  });
   return out;
 }

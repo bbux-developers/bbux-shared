@@ -1,4 +1,10 @@
 export { BbuxPage, renderBlocks, type BbuxPageProps } from './bbux-page';
+export {
+  BlockPositionProvider,
+  useBlockPosition,
+  type BlockNeighbour,
+  type BlockPosition,
+} from './block-position';
 export { fetchPage, type FetchPageOptions } from './fetch-page';
 export { BLOCK_TYPE_PATTERN, createRegistry, defineBlock, type BlockRegistry } from './registry';
 export type {
