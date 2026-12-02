@@ -1,0 +1,70 @@
+import { useEffect, useState, type ReactNode } from 'react';
+import { fetchPage } from './fetch-page';
+import type { BlockRegistry } from './registry';
+import type { Block, PageData } from './types';
+
+export interface BbuxPageProps {
+  /** The page's path in bbux ("/", "/services"). */
+  path: string;
+  registry: BlockRegistry;
+  /** The site's hardcoded page: shown until published blocks arrive, and kept
+   *  when there are none or the read fails. */
+  fallback: ReactNode;
+  /** Shown while the first read is in flight instead of `fallback`. Leave unset
+   *  for prerendered pages so the static HTML shows with no blank flash. */
+  loading?: ReactNode;
+  /** Page data already in hand (e.g. from the prerender); rendered at once,
+   *  then revalidated. */
+  initialData?: PageData | null;
+  /** Origin for the read; defaults to same-origin. */
+  baseUrl?: string;
+}
+
+type State =
+  | { status: 'loading'; path: string }
+  | { status: 'ready'; path: string; page: PageData | null };
+
+/** Render a page's published blocks, or `fallback` when bbux has none. */
+export function BbuxPage({
+  path,
+  registry,
+  fallback,
+  loading,
+  initialData,
+  baseUrl,
+}: BbuxPageProps) {
+  const [state, setState] = useState<State>(() =>
+    initialData ? { status: 'ready', path, page: initialData } : { status: 'loading', path },
+  );
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchPage(path, { baseUrl, signal: controller.signal }).then((page) => {
+      if (!controller.signal.aborted) setState({ status: 'ready', path, page });
+    });
+    return () => controller.abort();
+  }, [path, baseUrl]);
+
+  // A path change shows the new path's fallback until its read lands.
+  const current = state.path === path ? state : ({ status: 'loading', path } as const);
+
+  if (current.status === 'loading') return <>{loading ?? fallback}</>;
+  if (!current.page) return <>{fallback}</>;
+  return <>{renderBlocks(current.page.blocks, registry)}</>;
+}
+
+/** Render block instances through a registry (unknown and hidden ones skipped). */
+export function renderBlocks(blocks: readonly Block[], registry: BlockRegistry): ReactNode[] {
+  const out: ReactNode[] = [];
+  for (const block of blocks) {
+    if (block.hidden) continue;
+    const def = registry.get(block.type);
+    if (!def) {
+      console.warn(`@bbux/site: unknown block type "${block.type}" (block ${block.id}) skipped`);
+      continue;
+    }
+    const Component = def.component;
+    out.push(<Component key={block.id} {...def.defaults} {...block.props} />);
+  }
+  return out;
+}

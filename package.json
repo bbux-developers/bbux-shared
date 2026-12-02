@@ -6,7 +6,8 @@
       "@bbux/types": "workspace:*",
       "@bbux/ui": "workspace:*",
       "@bbux/table": "workspace:*",
-      "@bbux/hooks": "workspace:*"
+      "@bbux/hooks": "workspace:*",
+      "@bbux/site": "workspace:*"
     }
   }
 }

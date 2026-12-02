@@ -14,6 +14,7 @@ packages/
     ui/      @bbux/ui    — ModalProvider/ModalPanel/useModals + Kbd, Tooltip, cn (+ @bbux/ui/modal.css)
     hooks/   @bbux/hooks — useIsMobile
     types/   @bbux/types — list filter + table-settings types/helpers
+    site/    @bbux/site  — site-editor blocks: defineBlock, createRegistry, <BbuxPage>, fetchPage
   go/
     filters/   — Operator semantics + in-memory FilterRows / SortRows
     auth/      — SuperTokens passwordless (magic link + OTP) wiring
@@ -34,7 +35,8 @@ each one by commit pseudo-version.
 // package.json
 "@bbux/ui":    "github:bbux-developers/bbux-shared#path:packages/ts/ui",
 "@bbux/hooks": "github:bbux-developers/bbux-shared#path:packages/ts/hooks",
-"@bbux/types": "github:bbux-developers/bbux-shared#path:packages/ts/types"
+"@bbux/types": "github:bbux-developers/bbux-shared#path:packages/ts/types",
+"@bbux/site":  "github:bbux-developers/bbux-shared#path:packages/ts/site"
 ```
 
 ```bash
@@ -66,6 +68,8 @@ Go targets: `make test-go` (pure tests; DB tests skip), `make test-go-integratio
 `MOD=<name>` narrows to one module, `RUN=<regex>` to some tests, `V=1` for verbose.
 
 The TS packages ship raw source consumed by the consumer's Vite/esbuild (no build step).
+TS targets: `make test-ts` (vitest) and `make typecheck-ts` (tsc, for packages with a
+`typecheck` script); `PKG=<name>` narrows to one.
 
 ## Examples playground
 

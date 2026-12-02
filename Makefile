@@ -4,7 +4,7 @@
 
 .DEFAULT_GOAL := help
 
-.PHONY: help install examples dev build clean package test-ts \
+.PHONY: help install examples dev build clean package test-ts typecheck-ts \
         test-go test-go-integration lint-go tidy-go
 
 help: ## Show available targets
@@ -26,6 +26,11 @@ build: install ## Production-build the examples app (verifies everything compile
 # one, e.g. PKG=table).
 test-ts: install ## Vitest for the TS packages (PKG=<name> for one, e.g. PKG=table)
 	pnpm -r $(if $(PKG),--filter @bbux/$(PKG),--filter './packages/ts/*') --if-present test
+
+# tsc --noEmit for every TS package that has a `typecheck` script (PKG=<name>
+# narrows to one). Also runs the type-level tests (*.types.test.ts).
+typecheck-ts: install ## Typecheck the TS packages (PKG=<name> for one, e.g. PKG=site)
+	pnpm -r $(if $(PKG),--filter @bbux/$(PKG),--filter './packages/ts/*') --if-present typecheck
 
 clean: ## Remove all node_modules + build output
 	rm -rf node_modules packages/ts/*/node_modules examples/node_modules examples/dist
