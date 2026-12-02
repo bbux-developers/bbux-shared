@@ -28,6 +28,8 @@ export interface PageData {
 export interface LinkValue {
   label: string;
   href: string;
+  /** Open in a new tab (the editor's "Open in new tab" switch). */
+  newTab?: boolean;
 }
 
 /** Value of an `image` field. */
