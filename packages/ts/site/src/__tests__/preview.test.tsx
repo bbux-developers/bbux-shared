@@ -196,6 +196,67 @@ describe('preview mode', () => {
     expect(selected.style.borderColor).toBe('rgb(255, 0, 0)');
   });
 
+  describe('drop indicator', () => {
+    const line = () => document.querySelector('[data-bbux-overlay-box="drop"]') as HTMLElement;
+
+    it('draws a line just above the given block with its label', () => {
+      stubRects();
+      enterPreview();
+      render(<BbuxPage path="/" registry={registry} fallback={<Fallback />} previewColor="#ff0000" />);
+      fromEditor({ type: 'render', blocks, dropIndicator: { beforeId: 'c1', label: 'Drop above Cards' } });
+      expect(line().style.display).toBe('block');
+      expect(line().style.top).toBe('299px'); // c1 top (300) minus half the 3px line
+      expect(line().style.left).toBe('0px');
+      expect(line().style.width).toBe('800px');
+      expect(line().style.backgroundColor).toBe('rgb(255, 0, 0)');
+      expect(line().textContent).toBe('Drop above Cards');
+    });
+
+    it('draws after the last block when beforeId is null (hidden blocks included)', () => {
+      stubRects();
+      enterPreview();
+      render(<BbuxPage path="/" registry={registry} fallback={<Fallback />} />);
+      fromEditor({
+        type: 'render',
+        blocks: [blocks[0]!, { ...blocks[1]!, hidden: true }],
+        dropIndicator: { beforeId: null, label: 'Add Testimonials here' },
+      });
+      // The hidden block still arrives and draws as the striped placeholder.
+      const ph = document.querySelector('[data-bbux-block-id="c1"] [data-bbux-placeholder]') as HTMLElement;
+      expect(ph.style.background).toContain('repeating-linear-gradient');
+      expect(line().style.display).toBe('block');
+      expect(line().style.top).toBe('499px'); // placeholder bottom (300 + 200)
+      expect(line().textContent).toBe('Add Testimonials here');
+    });
+
+    it('clears the line when a render has no indicator', () => {
+      stubRects();
+      enterPreview();
+      render(<BbuxPage path="/" registry={registry} fallback={<Fallback />} />);
+      fromEditor({ type: 'render', blocks, dropIndicator: { beforeId: 'h1', label: 'Drop above Hero' } });
+      expect(line().style.display).toBe('block');
+      fromEditor({ type: 'render', blocks });
+      expect(line().style.display).toBe('none');
+    });
+
+    it('ignores a malformed indicator but still renders', () => {
+      stubRects();
+      enterPreview();
+      render(<BbuxPage path="/" registry={registry} fallback={<Fallback />} />);
+      for (const bad of [
+        'c1',
+        { beforeId: 'c1' },
+        { beforeId: 7, label: 'x' },
+        { label: 'x' },
+        [{ beforeId: 'c1', label: 'x' }],
+      ]) {
+        fromEditor({ type: 'render', blocks, dropIndicator: bad });
+        expect(screen.getByText('Draft heading')).toBeInTheDocument();
+        expect(line().style.display).toBe('none');
+      }
+    });
+  });
+
   it('scrolls a block into view on scrollTo', () => {
     stubRects();
     const scrollTo = vi.fn();

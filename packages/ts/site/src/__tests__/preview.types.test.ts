@@ -17,6 +17,14 @@ const render: EditorMessage = {
   blocks: [{ id: 'b', type: 'Hero', props: {}, hidden: true }],
   selectedId: 'b',
 };
+const dragging: EditorMessage = {
+  source: 'bbux-editor',
+  type: 'render',
+  blocks: [],
+  dropIndicator: { beforeId: null, label: 'Add Hero here' },
+};
+// @ts-expect-error a drop indicator needs a label
+const noLabel: EditorMessage = { source: 'bbux-editor', type: 'render', blocks: [], dropIndicator: { beforeId: 'b' } };
 const scroll: EditorMessage = { source: 'bbux-editor', type: 'scrollTo', id: 'b' };
 // @ts-expect-error render needs blocks
 const noBlocks: EditorMessage = { source: 'bbux-editor', type: 'render' };
@@ -28,4 +36,4 @@ serialised[0]!.component;
 type HookResult = ReturnType<typeof useBbuxPreview>;
 const selected: string | null = ({} as HookResult).selectedId;
 
-void [ready, hoverNone, err, badSelect, wrongSource, render, scroll, noBlocks, flag, selected];
+void [dragging, noLabel, ready, hoverNone, err, badSelect, wrongSource, render, scroll, noBlocks, flag, selected];

@@ -11,7 +11,7 @@ import { BlockPositionProvider, blockPositions } from '../block-position';
 import type { BlockRegistry } from '../registry';
 import type { Block } from '../types';
 import { DEFAULT_PREVIEW_COLOR, blockElement, createOverlay, measureBlock } from './overlay';
-import { PREVIEW_SOURCE, postToEditor, readEditorMessage, serializeRegistry } from './protocol';
+import { PREVIEW_SOURCE, postToEditor, type DropIndicator, readEditorMessage, serializeRegistry } from './protocol';
 
 /** Minimum gap between `hover` messages while the mouse moves (ms). */
 const HOVER_THROTTLE_MS = 50;
@@ -21,13 +21,15 @@ export interface PreviewState {
   blocks: Block[] | null;
   selectedId: string | null;
   hoverId: string | null;
+  /** Where a dragged/inserted block will land, or null when nothing is moving. */
+  dropIndicator: DropIndicator | null;
 }
 
 /**
  * Preview mode's wiring: posts `ready` (path + serialised registry) once
  * mounted, keeps the blocks/selection/hover the editor sends, reports clicks
  * (`select`) and mouse moves (`hover`, throttled) on blocks, follows
- * `scrollTo`, and draws the hover/selected outlines. Use only when
+ * `scrollTo`, and draws the hover/selected outlines and the drop line. Use only when
  * `isPreviewMode()` is true; `<BbuxPage>` does this for you.
  */
 export function useBbuxPreview(
@@ -35,7 +37,12 @@ export function useBbuxPreview(
   registry: BlockRegistry,
   { color = DEFAULT_PREVIEW_COLOR }: { color?: string } = {},
 ): PreviewState {
-  const [state, setState] = useState<PreviewState>({ blocks: null, selectedId: null, hoverId: null });
+  const [state, setState] = useState<PreviewState>({
+    blocks: null,
+    selectedId: null,
+    hoverId: null,
+    dropIndicator: null,
+  });
 
   // editor → preview, then announce ourselves.
   useEffect(() => {
@@ -47,6 +54,7 @@ export function useBbuxPreview(
           blocks: msg.blocks,
           selectedId: msg.selectedId ?? null,
           hoverId: msg.hoverId ?? null,
+          dropIndicator: msg.dropIndicator ?? null,
         });
       } else {
         scrollToBlock(msg.id);
@@ -123,7 +131,11 @@ export function useBbuxPreview(
       if (!block) return null;
       return { id, label: registry.get(block.type)?.label ?? block.type };
     };
-    overlay.current?.update({ selected: labelOf(state.selectedId), hover: labelOf(state.hoverId) });
+    overlay.current?.update({
+      selected: labelOf(state.selectedId),
+      hover: labelOf(state.hoverId),
+      drop: state.dropIndicator,
+    });
   }, [state, registry, color]);
 
   return state;

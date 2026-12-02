@@ -35,6 +35,7 @@ export {
   isPreviewMode,
   serializeRegistry,
   PREVIEW_PARAM,
+  type DropIndicator,
   type EditorMessage,
   type PreviewMessage,
   type SerializedBlockDefinition,

@@ -33,6 +33,16 @@ export type PreviewMessage =
   | { source: typeof PREVIEW_SOURCE; type: 'hover'; id: string | null }
   | { source: typeof PREVIEW_SOURCE; type: 'error'; id: string; message: string };
 
+/**
+ * Where a dragged/inserted block will land: just above block `beforeId`, or
+ * after the last block when `beforeId` is null. `label` is the tag on the line
+ * (e.g. "Drop above Services").
+ */
+export interface DropIndicator {
+  beforeId: string | null;
+  label: string;
+}
+
 /** editor → preview. */
 export type EditorMessage =
   | {
@@ -41,6 +51,8 @@ export type EditorMessage =
       blocks: Block[];
       selectedId?: string | null;
       hoverId?: string | null;
+      /** Present only while a block is being dragged or inserted. */
+      dropIndicator?: DropIndicator;
     }
   | { source: typeof EDITOR_SOURCE; type: 'scrollTo'; id: string };
 
@@ -79,18 +91,29 @@ export function readEditorMessage(event: MessageEvent): EditorMessage | null {
   if (data.type === 'render') {
     if (!Array.isArray(data.blocks)) return null;
     const blocks = data.blocks.filter(isBlock);
-    return {
+    const msg: EditorMessage = {
       source: EDITOR_SOURCE,
       type: 'render',
       blocks,
       selectedId: typeof data.selectedId === 'string' ? data.selectedId : null,
       hoverId: typeof data.hoverId === 'string' ? data.hoverId : null,
     };
+    // A malformed indicator is ignored (no line), not a reason to drop the render.
+    if (isDropIndicator(data.dropIndicator)) {
+      msg.dropIndicator = { beforeId: data.dropIndicator.beforeId, label: data.dropIndicator.label };
+    }
+    return msg;
   }
   if (data.type === 'scrollTo' && typeof data.id === 'string') {
     return { source: EDITOR_SOURCE, type: 'scrollTo', id: data.id };
   }
   return null;
+}
+
+function isDropIndicator(value: unknown): value is DropIndicator {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const d = value as Record<string, unknown>;
+  return (d.beforeId === null || typeof d.beforeId === 'string') && typeof d.label === 'string';
 }
 
 function isBlock(value: unknown): value is Block {

@@ -13,9 +13,17 @@ export interface OverlayTarget {
   label: string;
 }
 
+export interface OverlayDrop {
+  /** Draw the line just above this block; null → after the last block. */
+  beforeId: string | null;
+  label: string;
+}
+
 export interface OverlayState {
   selected: OverlayTarget | null;
   hover: OverlayTarget | null;
+  /** The insertion line while a block is dragged/inserted; null → none. */
+  drop?: OverlayDrop | null;
 }
 
 export const DEFAULT_PREVIEW_COLOR = '#2563eb';
@@ -74,15 +82,17 @@ export function createOverlay(color: string) {
   });
   const hoverBox = makeBox(color, 'dashed', 'hover');
   const selectedBox = makeBox(color, 'solid', 'selected');
-  layer.append(hoverBox.box, selectedBox.box);
+  const dropLine = makeDropLine(color);
+  layer.append(hoverBox.box, selectedBox.box, dropLine.box);
   document.body.appendChild(layer);
 
-  let state: OverlayState = { selected: null, hover: null };
+  let state: OverlayState = { selected: null, hover: null, drop: null };
 
   const draw = () => {
     place(selectedBox, state.selected);
     // No dashed outline on top of the selected block.
     place(hoverBox, state.hover && state.hover.id !== state.selected?.id ? state.hover : null);
+    placeDrop(dropLine, state.drop ?? null);
   };
 
   let frame = 0;
@@ -168,4 +178,70 @@ function place({ box, tag }: Box, target: OverlayTarget | null) {
   const outside = rect.top >= 22;
   tag.style.top = outside ? '-22px' : '0';
   tag.style.borderRadius = outside ? '4px 4px 0 0' : '0 0 4px 0';
+}
+
+const DROP_LINE_PX = 3;
+
+function makeDropLine(color: string): Box {
+  const box = document.createElement('div');
+  box.setAttribute('data-bbux-overlay-box', 'drop');
+  Object.assign(box.style, {
+    position: 'absolute',
+    display: 'none',
+    height: `${DROP_LINE_PX}px`,
+    background: color,
+    borderRadius: `${DROP_LINE_PX}px`,
+  });
+  const tag = document.createElement('span');
+  Object.assign(tag.style, {
+    position: 'absolute',
+    left: '0',
+    height: '20px',
+    padding: '0 8px',
+    background: color,
+    color: '#fff',
+    font: '600 11px/20px Inter, system-ui, sans-serif',
+    whiteSpace: 'nowrap',
+    borderRadius: '4px',
+  });
+  box.appendChild(tag);
+  return { box, tag };
+}
+
+/** The last block (in document order) that has a rendered box. */
+function lastBlockRect(): BlockRect | null {
+  const all = document.querySelectorAll('[data-bbux-block-id]');
+  for (let i = all.length - 1; i >= 0; i--) {
+    const rect = measureBlock(all[i]!);
+    if (rect) return rect;
+  }
+  return null;
+}
+
+function placeDrop({ box, tag }: Box, drop: OverlayDrop | null) {
+  let rect: BlockRect | null = null;
+  let y = 0;
+  if (drop) {
+    if (drop.beforeId !== null) {
+      const el = blockElement(drop.beforeId);
+      rect = el ? measureBlock(el) : null;
+      y = rect ? rect.top : 0;
+    } else {
+      rect = lastBlockRect();
+      y = rect ? rect.top + rect.height : 0;
+    }
+  }
+  if (!drop || !rect) {
+    box.style.display = 'none';
+    return;
+  }
+  Object.assign(box.style, {
+    display: 'block',
+    top: `${y - Math.floor(DROP_LINE_PX / 2)}px`,
+    left: `${rect.left}px`,
+    width: `${rect.width}px`,
+  });
+  tag.textContent = drop.label;
+  // Tag sits on top of the line, or just below it near the viewport top.
+  tag.style.top = y >= 24 ? '-22px' : `${DROP_LINE_PX + 2}px`;
 }
