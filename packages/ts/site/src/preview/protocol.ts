@@ -1,0 +1,190 @@
+// The editor ⇄ preview protocol (bbux cms-design/27, "E2 contract" → "Preview
+// protocol"). The bbux editor at /_bbux/edit/ on the site's own host loads the
+// site's page in an iframe at `/<path>?bbux-preview=1`; both sides talk with
+// window.postMessage, check `event.origin === location.origin` and tag every
+// message with `source`.
+
+import type { BlockRegistry } from '../registry';
+import type { Block, FieldDef } from '../types';
+
+/** The query parameter (with value "1") that asks a page for preview mode. */
+export const PREVIEW_PARAM = 'bbux-preview';
+export const PREVIEW_SOURCE = 'bbux-preview';
+export const EDITOR_SOURCE = 'bbux-editor';
+
+/** A block definition as the editor receives it (no component, JSON only). */
+export interface SerializedBlockDefinition {
+  type: string;
+  label: string;
+  description?: string;
+  fields: Record<string, FieldDef>;
+  defaults: Record<string, unknown>;
+}
+
+/** preview → editor. */
+export type PreviewMessage =
+  | {
+      source: typeof PREVIEW_SOURCE;
+      type: 'ready';
+      path: string;
+      registry: SerializedBlockDefinition[];
+    }
+  | { source: typeof PREVIEW_SOURCE; type: 'select'; id: string }
+  | { source: typeof PREVIEW_SOURCE; type: 'hover'; id: string | null }
+  | { source: typeof PREVIEW_SOURCE; type: 'error'; id: string; message: string };
+
+/** editor → preview. */
+export type EditorMessage =
+  | {
+      source: typeof EDITOR_SOURCE;
+      type: 'render';
+      blocks: Block[];
+      selectedId?: string | null;
+      hoverId?: string | null;
+    }
+  | { source: typeof EDITOR_SOURCE; type: 'scrollTo'; id: string };
+
+/**
+ * True when this page is the editor's preview: `?bbux-preview=1` in the URL and
+ * running inside a frame. (Messages are further checked to come from this
+ * page's own origin.) Always false on the server.
+ */
+export function isPreviewMode(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    if (window.parent === window) return false;
+    return new URLSearchParams(window.location.search).get(PREVIEW_PARAM) === '1';
+  } catch {
+    return false;
+  }
+}
+
+/** Post a message to the editor (the parent frame, same origin only). */
+export function postToEditor(message: PreviewMessage): void {
+  try {
+    window.parent.postMessage(message, window.location.origin);
+  } catch {
+    // A detached/cross-origin parent: nothing to tell.
+  }
+}
+
+/**
+ * Parse a `message` event into an EditorMessage, or null when it is not one
+ * this preview should act on (another origin, another source, a bad shape).
+ */
+export function readEditorMessage(event: MessageEvent): EditorMessage | null {
+  if (event.origin !== window.location.origin) return null;
+  const data = event.data as Record<string, unknown> | null;
+  if (!data || typeof data !== 'object' || data.source !== EDITOR_SOURCE) return null;
+  if (data.type === 'render') {
+    if (!Array.isArray(data.blocks)) return null;
+    const blocks = data.blocks.filter(isBlock);
+    return {
+      source: EDITOR_SOURCE,
+      type: 'render',
+      blocks,
+      selectedId: typeof data.selectedId === 'string' ? data.selectedId : null,
+      hoverId: typeof data.hoverId === 'string' ? data.hoverId : null,
+    };
+  }
+  if (data.type === 'scrollTo' && typeof data.id === 'string') {
+    return { source: EDITOR_SOURCE, type: 'scrollTo', id: data.id };
+  }
+  return null;
+}
+
+function isBlock(value: unknown): value is Block {
+  if (!value || typeof value !== 'object') return false;
+  const b = value as Record<string, unknown>;
+  return (
+    typeof b.id === 'string' &&
+    typeof b.type === 'string' &&
+    (b.props === undefined || (typeof b.props === 'object' && b.props !== null && !Array.isArray(b.props)))
+  );
+}
+
+/**
+ * The registry as the editor needs it: `{ type, label, description, fields,
+ * defaults }` per block, in registry order, as plain JSON. Functions, symbols,
+ * `undefined`, React elements and cycles can't cross postMessage meaningfully,
+ * so they are stripped (with one console warning naming each path).
+ */
+export function serializeRegistry(registry: BlockRegistry): SerializedBlockDefinition[] {
+  const stripped: string[] = [];
+  const out = registry.list().map((def) => {
+    const entry: SerializedBlockDefinition = {
+      type: def.type,
+      label: def.label,
+      fields: toJson(def.fields, `${def.type}.fields`, stripped, new WeakSet()) as Record<
+        string,
+        FieldDef
+      >,
+      defaults: (toJson(def.defaults, `${def.type}.defaults`, stripped, new WeakSet()) ??
+        {}) as Record<string, unknown>,
+    };
+    if (def.description !== undefined) entry.description = def.description;
+    return entry;
+  });
+  if (stripped.length > 0) {
+    console.warn(
+      `@bbux/site: not JSON-serialisable, left out of the editor registry: ${stripped.join(', ')}`,
+    );
+  }
+  return out;
+}
+
+const STRIP = Symbol('strip');
+
+function toJson(value: unknown, path: string, stripped: string[], seen: WeakSet<object>): unknown {
+  const v = clean(value, path, stripped, seen);
+  return v === STRIP ? undefined : v;
+}
+
+function clean(value: unknown, path: string, stripped: string[], seen: WeakSet<object>): unknown {
+  if (value === null) return null;
+  switch (typeof value) {
+    case 'string':
+    case 'boolean':
+      return value;
+    case 'number':
+      if (Number.isFinite(value)) return value;
+      stripped.push(path);
+      return STRIP;
+    case 'undefined':
+      return STRIP; // JSON drops it anyway; not worth a warning
+    case 'function':
+    case 'symbol':
+    case 'bigint':
+      stripped.push(path);
+      return STRIP;
+  }
+  const obj = value as object;
+  if (seen.has(obj) || '$$typeof' in obj) {
+    stripped.push(path);
+    return STRIP;
+  }
+  seen.add(obj);
+  try {
+    if (Array.isArray(obj)) {
+      const arr: unknown[] = [];
+      obj.forEach((item, i) => {
+        const c = clean(item, `${path}[${i}]`, stripped, seen);
+        arr.push(c === STRIP ? null : c);
+      });
+      return arr;
+    }
+    const proto = Object.getPrototypeOf(obj);
+    if (proto !== Object.prototype && proto !== null) {
+      stripped.push(path);
+      return STRIP;
+    }
+    const out: Record<string, unknown> = {};
+    for (const [k, item] of Object.entries(obj)) {
+      const c = clean(item, `${path}.${k}`, stripped, seen);
+      if (c !== STRIP) out[k] = c;
+    }
+    return out;
+  } finally {
+    seen.delete(obj);
+  }
+}

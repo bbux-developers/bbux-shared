@@ -24,3 +24,12 @@ export type {
   TextField,
   ToggleField,
 } from './types';
+export { useBbuxPreview, type PreviewState } from './preview/bbux-preview';
+export {
+  isPreviewMode,
+  serializeRegistry,
+  PREVIEW_PARAM,
+  type EditorMessage,
+  type PreviewMessage,
+  type SerializedBlockDefinition,
+} from './preview/protocol';

@@ -1,5 +1,7 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { fetchPage } from './fetch-page';
+import { renderPreviewBlocks, useBbuxPreview } from './preview/bbux-preview';
+import { isPreviewMode } from './preview/protocol';
 import type { BlockRegistry } from './registry';
 import type { Block, PageData } from './types';
 
@@ -18,21 +20,35 @@ export interface BbuxPageProps {
   initialData?: PageData | null;
   /** Origin for the read; defaults to same-origin. */
   baseUrl?: string;
+  /** Outline colour in the editor's preview mode (default `#2563eb`). */
+  previewColor?: string;
 }
 
 type State =
   | { status: 'loading'; path: string }
   | { status: 'ready'; path: string; page: PageData | null };
 
-/** Render a page's published blocks, or `fallback` when bbux has none. */
-export function BbuxPage({
-  path,
-  registry,
-  fallback,
-  loading,
-  initialData,
-  baseUrl,
-}: BbuxPageProps) {
+const noSubscribe = () => () => {};
+
+/**
+ * Render a page's published blocks, or `fallback` when bbux has none. Inside
+ * the bbux editor (`?bbux-preview=1` in a frame) it becomes the live preview
+ * instead: no fetch, the editor's draft blocks, outlines and selection.
+ */
+export function BbuxPage(props: BbuxPageProps) {
+  // false on the server and while hydrating (matches the prerendered HTML),
+  // then the real value on the client.
+  const preview = useSyncExternalStore(noSubscribe, isPreviewMode, () => false);
+  return preview ? <PreviewPage {...props} /> : <PublishedPage {...props} />;
+}
+
+function PreviewPage({ path, registry, fallback, loading, previewColor }: BbuxPageProps) {
+  const { blocks } = useBbuxPreview(path, registry, { color: previewColor });
+  if (!blocks) return <>{loading ?? fallback}</>;
+  return <>{renderPreviewBlocks(blocks, registry)}</>;
+}
+
+function PublishedPage({ path, registry, fallback, loading, initialData, baseUrl }: BbuxPageProps) {
   const [state, setState] = useState<State>(() =>
     initialData ? { status: 'ready', path, page: initialData } : { status: 'loading', path },
   );
