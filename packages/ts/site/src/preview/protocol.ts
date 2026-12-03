@@ -5,6 +5,7 @@
 // message with `source`.
 
 import type { BlockRegistry } from '../registry';
+import type { SitePage } from '../site';
 import type { Block, FieldDef } from '../types';
 
 /** The query parameter (with value "1") that asks a page for preview mode. */
@@ -28,6 +29,11 @@ export type PreviewMessage =
       type: 'ready';
       path: string;
       registry: SerializedBlockDefinition[];
+      /** The site's pages, from `configureSite` (absent when not configured). */
+      sitePages?: SitePage[];
+      /** This page's hardcoded blocks, from `<BbuxPage defaultBlocks>` (absent
+       *  when the page has none). Plain JSON; non-JSON values stripped. */
+      defaultBlocks?: Block[];
     }
   | { source: typeof PREVIEW_SOURCE; type: 'select'; id: string }
   | { source: typeof PREVIEW_SOURCE; type: 'hover'; id: string | null }
@@ -151,6 +157,22 @@ export function serializeRegistry(registry: BlockRegistry): SerializedBlockDefin
   if (stripped.length > 0) {
     console.warn(
       `@bbux/site: not JSON-serialisable, left out of the editor registry: ${stripped.join(', ')}`,
+    );
+  }
+  return out;
+}
+
+/**
+ * Blocks as plain JSON for the `ready` message (the same stripping as
+ * `serializeRegistry`, with one console warning naming each stripped path).
+ * Blocks that come out without a string id/type are dropped.
+ */
+export function serializeBlocks(blocks: readonly Block[]): Block[] {
+  const stripped: string[] = [];
+  const out = (toJson(blocks, 'defaultBlocks', stripped, new WeakSet()) as unknown[]).filter(isBlock);
+  if (stripped.length > 0) {
+    console.warn(
+      `@bbux/site: not JSON-serialisable, left out of the default blocks: ${stripped.join(', ')}`,
     );
   }
   return out;

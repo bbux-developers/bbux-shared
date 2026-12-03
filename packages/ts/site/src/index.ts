@@ -6,6 +6,7 @@ export {
   type BlockPosition,
 } from './block-position';
 export { fetchPage, type FetchPageOptions } from './fetch-page';
+export { configureSite, getSitePages, type SiteConfig, type SitePage } from './site';
 export { BLOCK_TYPE_PATTERN, createRegistry, defineBlock, type BlockRegistry } from './registry';
 export type {
   AnyBlockDefinition,
@@ -33,6 +34,7 @@ export type {
 export { useBbuxPreview, type PreviewState } from './preview/bbux-preview';
 export {
   isPreviewMode,
+  serializeBlocks,
   serializeRegistry,
   PREVIEW_PARAM,
   type DropIndicator,

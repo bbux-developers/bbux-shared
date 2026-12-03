@@ -48,16 +48,21 @@ export const registry = createRegistry([
   duplicate or invalid type (`^[A-Z][A-Za-z0-9]{0,63}$`).
 - `fetchPage(path, { baseUrl?, signal? })` → `GET /_bbux/page?path=…`;
   resolves `PageData | null` (404 or any failure → `null`), never throws.
-- `<BbuxPage path registry fallback loading? initialData? baseUrl? />` — shows
+- `<BbuxPage path registry fallback? defaultBlocks? loading? initialData? baseUrl? />` — shows
   `fallback` while reading (or `loading`, if given), then each non-hidden block's
   component with `{...defaults, ...props}`; unknown types are skipped with a
-  console warning; no page / a failed read keeps `fallback`.
+  console warning; no page / a failed read keeps `fallback`. `defaultBlocks` is
+  the page's hardcoded block list: rendered as the fallback when `fallback` is
+  unset, and sent to the editor so the page can be made editable from it.
+- `configureSite({ pages: [{ path, title }] })` — call once (e.g. in
+  `main.tsx`) to list the site's pages in the editor's page switcher;
+  `getSitePages()` reads it back.
 - `renderBlocks(blocks, registry)` — the same rendering, for previews/prerender
   and the site's hardcoded fallback.
 - `useBlockPosition()`, `<BlockPositionProvider value>` and the `BlockPosition`
   / `BlockNeighbour` types — see "Block position".
-- `isPreviewMode()`, `serializeRegistry(registry)`, `useBbuxPreview(path,
-  registry, { color? })` and the `PreviewMessage` / `EditorMessage` /
+- `isPreviewMode()`, `serializeRegistry(registry)`, `serializeBlocks(blocks)`,
+  `useBbuxPreview(path, registry, { color?, defaultBlocks? })` and the `PreviewMessage` / `EditorMessage` /
   `SerializedBlockDefinition` types — see "Editor preview mode".
 - Types: `Block`, `PageData`, `FieldDef` (and each field kind), `LinkValue`,
   `ImageValue`, `BlockDefinition`.
@@ -92,15 +97,16 @@ After the editor reorders blocks, every block re-renders with its new position.
 
 Outside a page it never throws: it returns `{ index: -1, count: 0 }`.
 
-**Fallback pages.** For positions on the site's hardcoded page too, render the
-fallback from a default block list through the same path (recommended):
+**Fallback pages.** For positions on the site's hardcoded page too, give the
+page its default block list; it renders through the same path (recommended),
+and lets the editor's "Make editable" import the page:
 
 ```tsx
 const homeBlocks: Block[] = [
   { id: 'hero', type: 'Hero', props: {} },   // props {} → the block's defaults
   { id: 'steps', type: 'Steps', props: {} },
 ];
-<BbuxPage path="/" registry={registry} fallback={renderBlocks(homeBlocks, registry)} />
+<BbuxPage path="/" registry={registry} defaultBlocks={homeBlocks} />
 ```
 
 If a block must be rendered by hand, wrap it in
@@ -115,7 +121,7 @@ The editor (served by bbux at `/_bbux/edit/` on the site's own host) loads the
 page in an iframe at `/<path>?bbux-preview=1`. `isPreviewMode()` is true only
 with that param **and** inside a frame; `<BbuxPage>` then:
 
-- **doesn't fetch**; it posts `ready` `{ path, registry }` to the parent
+- **doesn't fetch**; it posts `ready` `{ path, registry, sitePages?, defaultBlocks? }` to the parent
   (`serializeRegistry`: each block's `type`, `label`, `description`, `fields`,
   `defaults` as plain JSON; functions and other non-JSON values are dropped
   with a console warning) and shows `loading ?? fallback` until the editor's

@@ -61,6 +61,20 @@ describe('BbuxPage', () => {
     expect(screen.getByRole('link', { name: 'Go' })).toHaveAttribute('href', '/go');
   });
 
+  it('renders defaultBlocks as the fallback, and a given fallback wins over it', async () => {
+    const { reply } = deferredFetch();
+    const defaults: Block[] = [{ id: 'h', type: 'Hero', props: { heading: 'Hardcoded hero' } }];
+    const { unmount } = render(<BbuxPage path="/" registry={registry} defaultBlocks={defaults} />);
+    expect(screen.getByText('Hardcoded hero')).toBeInTheDocument();
+    reply(404, { error: 'not found' });
+    await Promise.resolve();
+    expect(screen.getByText('Hardcoded hero')).toBeInTheDocument();
+    unmount();
+    deferredFetch();
+    render(<BbuxPage path="/" registry={registry} defaultBlocks={defaults} fallback={<Fallback />} />);
+    expect(screen.queryByText('Hardcoded hero')).not.toBeInTheDocument();
+  });
+
   it('skips hidden blocks', async () => {
     const { reply } = deferredFetch();
     render(<BbuxPage path="/" registry={registry} fallback={<Fallback />} />);

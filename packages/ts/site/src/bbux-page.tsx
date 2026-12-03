@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { BlockPositionProvider, blockPositions } from './block-position';
 import { fetchPage } from './fetch-page';
 import { renderPreviewBlocks, useBbuxPreview } from './preview/bbux-preview';
@@ -11,8 +11,13 @@ export interface BbuxPageProps {
   path: string;
   registry: BlockRegistry;
   /** The site's hardcoded page: shown until published blocks arrive, and kept
-   *  when there are none or the read fails. */
-  fallback: ReactNode;
+   *  when there are none or the read fails. Defaults to
+   *  `renderBlocks(defaultBlocks, registry)` when `defaultBlocks` is given. */
+  fallback?: ReactNode;
+  /** The page's hardcoded block list. Rendered as the fallback (unless
+   *  `fallback` is given) and sent to the editor, so a page not yet in bbux
+   *  can be made editable from it. */
+  defaultBlocks?: readonly Block[];
   /** Shown while the first read is in flight instead of `fallback`. Leave unset
    *  for prerendered pages so the static HTML shows with no blank flash. */
   loading?: ReactNode;
@@ -40,11 +45,21 @@ export function BbuxPage(props: BbuxPageProps) {
   // false on the server and while hydrating (matches the prerendered HTML),
   // then the real value on the client.
   const preview = useSyncExternalStore(noSubscribe, isPreviewMode, () => false);
-  return preview ? <PreviewPage {...props} /> : <PublishedPage {...props} />;
+  const { fallback, defaultBlocks, registry } = props;
+  const resolved = useMemo(
+    () =>
+      fallback !== undefined ? fallback : defaultBlocks ? renderBlocks(defaultBlocks, registry) : null,
+    [fallback, defaultBlocks, registry],
+  );
+  return preview ? (
+    <PreviewPage {...props} fallback={resolved} />
+  ) : (
+    <PublishedPage {...props} fallback={resolved} />
+  );
 }
 
-function PreviewPage({ path, registry, fallback, loading, previewColor }: BbuxPageProps) {
-  const { blocks } = useBbuxPreview(path, registry, { color: previewColor });
+function PreviewPage({ path, registry, fallback, loading, previewColor, defaultBlocks }: BbuxPageProps) {
+  const { blocks } = useBbuxPreview(path, registry, { color: previewColor, defaultBlocks });
   if (!blocks) return <>{loading ?? fallback}</>;
   return <>{renderPreviewBlocks(blocks, registry)}</>;
 }

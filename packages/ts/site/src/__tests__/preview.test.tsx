@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BbuxPage } from '../bbux-page';
 import { createRegistry, defineBlock } from '../registry';
 import { isPreviewMode, serializeRegistry, type EditorMessage, type PreviewMessage } from '../preview/protocol';
+import { configureSite, resetSiteConfig } from '../site';
 import type { Block } from '../types';
 import { Cards, Hero, registry } from './fixtures';
 
@@ -98,6 +99,45 @@ describe('preview mode', () => {
     // JSON round-trips unchanged.
     const ready = sent(post).find((m) => m.type === 'ready')!;
     expect(JSON.parse(JSON.stringify(ready))).toEqual(ready);
+  });
+
+  describe('E4: site pages and default blocks', () => {
+    afterEach(() => resetSiteConfig());
+
+    it('adds sitePages (configureSite) and defaultBlocks to ready, as plain JSON', () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      configureSite({ pages: [{ path: '/', title: 'Home' }, { path: '/services', title: 'Services', extra: 1 } as never] });
+      const post = enterPreview();
+      const defaults = [
+        { id: 'hero', type: 'Hero', props: { heading: 'Hard', onClick: () => {} } },
+        { id: 'cards', type: 'Cards', props: {} },
+      ] as unknown as Block[];
+      render(<BbuxPage path="/" registry={registry} defaultBlocks={defaults} />);
+      const ready = sent(post).find((m) => m.type === 'ready')!;
+      expect(ready).toMatchObject({
+        sitePages: [{ path: '/', title: 'Home' }, { path: '/services', title: 'Services' }],
+        defaultBlocks: [
+          { id: 'hero', type: 'Hero', props: { heading: 'Hard' } },
+          { id: 'cards', type: 'Cards', props: {} },
+        ],
+      });
+      expect(JSON.parse(JSON.stringify(ready))).toEqual(ready);
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('onClick'));
+    });
+
+    it('omits both when not configured', () => {
+      const post = enterPreview();
+      render(<BbuxPage path="/" registry={registry} fallback={<Fallback />} />);
+      const ready = sent(post).find((m) => m.type === 'ready')!;
+      expect(ready).not.toHaveProperty('sitePages');
+      expect(ready).not.toHaveProperty('defaultBlocks');
+    });
+
+    it('renders defaultBlocks as the fallback until the first render', () => {
+      enterPreview();
+      render(<BbuxPage path="/" registry={registry} defaultBlocks={[{ id: 'h', type: 'Hero', props: { heading: 'From defaults' } }]} />);
+      expect(screen.getByText('From defaults')).toBeInTheDocument();
+    });
   });
 
   it('renders the blocks of each render message (order and props)', () => {

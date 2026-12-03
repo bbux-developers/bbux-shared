@@ -11,7 +11,16 @@ import { BlockPositionProvider, blockPositions } from '../block-position';
 import type { BlockRegistry } from '../registry';
 import type { Block } from '../types';
 import { DEFAULT_PREVIEW_COLOR, blockElement, createOverlay, measureBlock } from './overlay';
-import { PREVIEW_SOURCE, postToEditor, type DropIndicator, readEditorMessage, serializeRegistry } from './protocol';
+import { getSitePages } from '../site';
+import {
+  PREVIEW_SOURCE,
+  postToEditor,
+  type DropIndicator,
+  type PreviewMessage,
+  readEditorMessage,
+  serializeBlocks,
+  serializeRegistry,
+} from './protocol';
 
 /** Minimum gap between `hover` messages while the mouse moves (ms). */
 const HOVER_THROTTLE_MS = 50;
@@ -26,7 +35,8 @@ export interface PreviewState {
 }
 
 /**
- * Preview mode's wiring: posts `ready` (path + serialised registry) once
+ * Preview mode's wiring: posts `ready` (path + serialised registry, plus the
+ * site's pages from `configureSite` and the page's `defaultBlocks` when set) once
  * mounted, keeps the blocks/selection/hover the editor sends, reports clicks
  * (`select`) and mouse moves (`hover`, throttled) on blocks, follows
  * `scrollTo`, and draws the hover/selected outlines and the drop line. Use only when
@@ -35,7 +45,10 @@ export interface PreviewState {
 export function useBbuxPreview(
   path: string,
   registry: BlockRegistry,
-  { color = DEFAULT_PREVIEW_COLOR }: { color?: string } = {},
+  {
+    color = DEFAULT_PREVIEW_COLOR,
+    defaultBlocks,
+  }: { color?: string; defaultBlocks?: readonly Block[] } = {},
 ): PreviewState {
   const [state, setState] = useState<PreviewState>({
     blocks: null,
@@ -43,6 +56,10 @@ export function useBbuxPreview(
     hoverId: null,
     dropIndicator: null,
   });
+
+  // Read at announce time, so an inline array doesn't re-announce every render.
+  const defaultBlocksRef = useRef(defaultBlocks);
+  defaultBlocksRef.current = defaultBlocks;
 
   // editor → preview, then announce ourselves.
   useEffect(() => {
@@ -61,7 +78,16 @@ export function useBbuxPreview(
       }
     };
     window.addEventListener('message', onMessage);
-    postToEditor({ source: PREVIEW_SOURCE, type: 'ready', path, registry: serializeRegistry(registry) });
+    const ready: PreviewMessage = {
+      source: PREVIEW_SOURCE,
+      type: 'ready',
+      path,
+      registry: serializeRegistry(registry),
+    };
+    const sitePages = getSitePages();
+    if (sitePages) ready.sitePages = sitePages;
+    if (defaultBlocksRef.current) ready.defaultBlocks = serializeBlocks(defaultBlocksRef.current);
+    postToEditor(ready);
     return () => window.removeEventListener('message', onMessage);
   }, [path, registry]);
 
