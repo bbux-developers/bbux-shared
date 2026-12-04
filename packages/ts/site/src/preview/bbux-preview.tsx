@@ -38,7 +38,7 @@ export interface PreviewState {
  * Preview mode's wiring: posts `ready` (path + serialised registry, plus the
  * site's pages from `configureSite` and the page's `defaultBlocks` when set) once
  * mounted, keeps the blocks/selection/hover the editor sends, reports clicks
- * (`select`) and mouse moves (`hover`, throttled) on blocks, follows
+ * (`select`, id null off any block), `Escape` (`escape`) and mouse moves (`hover`, throttled) on blocks, follows
  * `scrollTo`, and draws the hover/selected outlines and the drop line. Use only when
  * `isPreviewMode()` is true; `<BbuxPage>` does this for you.
  */
@@ -117,25 +117,30 @@ export function useBbuxPreview(
     const onClick = (event: MouseEvent) => {
       const target = event.target instanceof Element ? event.target : null;
       const id = blockIdOf(target);
-      if (id) {
-        event.preventDefault();
-        setState((s) => ({ ...s, selectedId: id }));
-        postToEditor({ source: PREVIEW_SOURCE, type: 'select', id });
-      } else if (target?.closest('a[href]')) {
+      if (id) event.preventDefault();
+      else if (target?.closest('a[href]')) {
         // Keep the preview on this page (site header/footer links).
         event.preventDefault();
       }
+      setState((s) => (s.selectedId === id ? s : { ...s, selectedId: id }));
+      postToEditor({ source: PREVIEW_SOURCE, type: 'select', id });
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || isEditable(event.target)) return;
+      postToEditor({ source: PREVIEW_SOURCE, type: 'escape' });
     };
     const onMove = (event: MouseEvent) =>
       queueHover(blockIdOf(event.target instanceof Element ? event.target : null));
     const onLeave = () => queueHover(null);
 
     document.addEventListener('click', onClick, true);
+    document.addEventListener('keydown', onKeyDown, true);
     document.addEventListener('mousemove', onMove, { capture: true, passive: true });
     document.documentElement.addEventListener('mouseleave', onLeave);
     return () => {
       if (pending) clearTimeout(pending);
       document.removeEventListener('click', onClick, true);
+      document.removeEventListener('keydown', onKeyDown, true);
       document.removeEventListener('mousemove', onMove, { capture: true });
       document.documentElement.removeEventListener('mouseleave', onLeave);
     };
@@ -169,6 +174,11 @@ export function useBbuxPreview(
 
 function blockIdOf(target: Element | null): string | null {
   return target?.closest('[data-bbux-block-id]')?.getAttribute('data-bbux-block-id') ?? null;
+}
+
+function isEditable(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  return target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName);
 }
 
 function scrollToBlock(id: string) {

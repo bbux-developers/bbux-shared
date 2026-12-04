@@ -35,7 +35,8 @@ export type PreviewMessage =
        *  when the page has none). Plain JSON; non-JSON values stripped. */
       defaultBlocks?: Block[];
     }
-  | { source: typeof PREVIEW_SOURCE; type: 'select'; id: string }
+  | { source: typeof PREVIEW_SOURCE; type: 'select'; id: string | null }
+  | { source: typeof PREVIEW_SOURCE; type: 'escape' }
   | { source: typeof PREVIEW_SOURCE; type: 'hover'; id: string | null }
   | { source: typeof PREVIEW_SOURCE; type: 'error'; id: string; message: string };
 

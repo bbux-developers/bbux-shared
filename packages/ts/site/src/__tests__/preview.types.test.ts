@@ -6,8 +6,8 @@ import { registry } from './fixtures';
 const ready: PreviewMessage = { source: 'bbux-preview', type: 'ready', path: '/', registry: [] };
 const hoverNone: PreviewMessage = { source: 'bbux-preview', type: 'hover', id: null };
 const err: PreviewMessage = { source: 'bbux-preview', type: 'error', id: 'b', message: 'x' };
-// @ts-expect-error select needs a string id
-const badSelect: PreviewMessage = { source: 'bbux-preview', type: 'select', id: null };
+// @ts-expect-error select needs an id, null for none
+const badSelect: PreviewMessage = { source: 'bbux-preview', type: 'select' };
 // @ts-expect-error the editor's source tag is not a preview message
 const wrongSource: PreviewMessage = { source: 'bbux-editor', type: 'select', id: 'b' };
 

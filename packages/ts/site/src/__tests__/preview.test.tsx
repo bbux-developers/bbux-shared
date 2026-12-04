@@ -200,6 +200,30 @@ describe('preview mode', () => {
     expect(selected.textContent).toBe('Hero');
   });
 
+  it('deselects on a click off any block and clears the outline', () => {
+    stubRects();
+    const post = enterPreview();
+    render(<BbuxPage path="/" registry={registry} fallback={<Fallback />} />);
+    fromEditor({ type: 'render', blocks, selectedId: 'h1' });
+    fireEvent.click(document.body);
+    expect(sent(post)).toContainEqual({ source: 'bbux-preview', type: 'select', id: null });
+    const selected = document.querySelector('[data-bbux-overlay-box="selected"]') as HTMLElement;
+    expect(selected.style.display).toBe('none');
+  });
+
+  it('posts escape on Escape, but not while typing', () => {
+    const post = enterPreview();
+    render(<BbuxPage path="/" registry={registry} fallback={<Fallback />} />);
+    fromEditor({ type: 'render', blocks });
+    const escapes = () => sent(post).filter((m) => m.type === 'escape');
+    const input = document.body.appendChild(document.createElement('input'));
+    fireEvent.keyDown(input, { key: 'Escape' });
+    expect(escapes()).toHaveLength(0);
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(escapes()).toEqual([{ source: 'bbux-preview', type: 'escape' }]);
+    input.remove();
+  });
+
   it('posts hover on mouse move (deduped, throttled) and draws a dashed outline', () => {
     vi.useFakeTimers();
     stubRects();
