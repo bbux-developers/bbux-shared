@@ -11,7 +11,7 @@ import { BlockPositionProvider, blockPositions } from '../block-position';
 import type { BlockRegistry } from '../registry';
 import type { Block } from '../types';
 import { DEFAULT_PREVIEW_COLOR, blockElement, createOverlay, measureBlock } from './overlay';
-import { getSitePages } from '../site';
+import { getSiteCatchAll, getSitePages } from '../site';
 import {
   PREVIEW_SOURCE,
   postToEditor,
@@ -36,7 +36,8 @@ export interface PreviewState {
 
 /**
  * Preview mode's wiring: posts `ready` (path + serialised registry, plus the
- * site's pages from `configureSite` and the page's `defaultBlocks` when set) once
+ * site's pages from `configureSite`, the page's `defaultBlocks` when set, and
+ * `catchAll: true` when the site has a catch-all route) once
  * mounted, keeps the blocks/selection/hover the editor sends, reports clicks
  * (`select`, id null off any block), `Escape` (`escape`) and mouse moves (`hover`, throttled) on blocks, follows
  * `scrollTo`, and draws the hover/selected outlines and the drop line. Use only when
@@ -48,7 +49,8 @@ export function useBbuxPreview(
   {
     color = DEFAULT_PREVIEW_COLOR,
     defaultBlocks,
-  }: { color?: string; defaultBlocks?: readonly Block[] } = {},
+    catchAll = false,
+  }: { color?: string; defaultBlocks?: readonly Block[]; catchAll?: boolean } = {},
 ): PreviewState {
   const [state, setState] = useState<PreviewState>({
     blocks: null,
@@ -87,9 +89,10 @@ export function useBbuxPreview(
     const sitePages = getSitePages();
     if (sitePages) ready.sitePages = sitePages;
     if (defaultBlocksRef.current) ready.defaultBlocks = serializeBlocks(defaultBlocksRef.current);
+    if (catchAll || getSiteCatchAll()) ready.catchAll = true;
     postToEditor(ready);
     return () => window.removeEventListener('message', onMessage);
-  }, [path, registry]);
+  }, [path, registry, catchAll]);
 
   // Clicks select a block (and never navigate); mouse moves report hover.
   useEffect(() => {

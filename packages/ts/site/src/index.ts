@@ -1,12 +1,24 @@
 export { BbuxPage, renderBlocks, type BbuxPageProps } from './bbux-page';
 export {
+  BbuxCatchAll,
+  catchAllPath,
+  type BbuxCatchAllProps,
+  type CatchAllPage,
+} from './bbux-catch-all';
+export {
   BlockPositionProvider,
   useBlockPosition,
   type BlockNeighbour,
   type BlockPosition,
 } from './block-position';
 export { fetchPage, type FetchPageOptions } from './fetch-page';
-export { configureSite, getSitePages, type SiteConfig, type SitePage } from './site';
+export {
+  configureSite,
+  getSiteCatchAll,
+  getSitePages,
+  type SiteConfig,
+  type SitePage,
+} from './site';
 export { BLOCK_TYPE_PATTERN, createRegistry, defineBlock, type BlockRegistry } from './registry';
 export type {
   AnyBlockDefinition,

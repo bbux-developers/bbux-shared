@@ -34,6 +34,10 @@ export type PreviewMessage =
       /** This page's hardcoded blocks, from `<BbuxPage defaultBlocks>` (absent
        *  when the page has none). Plain JSON; non-JSON values stripped. */
       defaultBlocks?: Block[];
+      /** Present (true) when the site serves pages bbux creates at new paths
+       *  (`<BbuxCatchAll>`, declared with `configureSite({ catchAll: true })`).
+       *  Absent on older sites: the editor can't add pages there. */
+      catchAll?: true;
     }
   | { source: typeof PREVIEW_SOURCE; type: 'select'; id: string | null }
   | { source: typeof PREVIEW_SOURCE; type: 'escape' }

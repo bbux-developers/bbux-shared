@@ -54,15 +54,23 @@ export const registry = createRegistry([
   console warning; no page / a failed read keeps `fallback`. `defaultBlocks` is
   the page's hardcoded block list: rendered as the fallback when `fallback` is
   unset, and sent to the editor so the page can be made editable from it.
-- `configureSite({ pages: [{ path, title }] })` — call once (e.g. in
+- `<BbuxCatchAll path registry notFound layout? loading? initialData? baseUrl? />` —
+  the site's **last** route: renders the page bbux has published at `path`
+  (pages created in the editor at new addresses) through
+  `layout(content, { path, title, description } | null)`, or `notFound` when
+  bbux has none. In the editor's preview it renders the draft and reports
+  `catchAll: true` in `ready`.
+- `configureSite({ pages: [{ path, title }], catchAll? })` — call once (e.g. in
   `main.tsx`) to list the site's pages in the editor's page switcher;
-  `getSitePages()` reads it back.
+  `catchAll: true` says the router ends with `<BbuxCatchAll>`, which enables the
+  editor's "New page" from any page. `getSitePages()` / `getSiteCatchAll()` read
+  it back.
 - `renderBlocks(blocks, registry)` — the same rendering, for previews/prerender
   and the site's hardcoded fallback.
 - `useBlockPosition()`, `<BlockPositionProvider value>` and the `BlockPosition`
   / `BlockNeighbour` types — see "Block position".
 - `isPreviewMode()`, `serializeRegistry(registry)`, `serializeBlocks(blocks)`,
-  `useBbuxPreview(path, registry, { color?, defaultBlocks? })` and the `PreviewMessage` / `EditorMessage` /
+  `useBbuxPreview(path, registry, { color?, defaultBlocks?, catchAll? })` and the `PreviewMessage` / `EditorMessage` /
   `SerializedBlockDefinition` types — see "Editor preview mode".
 - Types: `Block`, `PageData`, `FieldDef` (and each field kind), `LinkValue`,
   `ImageValue`, `BlockDefinition`.
@@ -121,7 +129,7 @@ The editor (served by bbux at `/_bbux/edit/` on the site's own host) loads the
 page in an iframe at `/<path>?bbux-preview=1`. `isPreviewMode()` is true only
 with that param **and** inside a frame; `<BbuxPage>` then:
 
-- **doesn't fetch**; it posts `ready` `{ path, registry, sitePages?, defaultBlocks? }` to the parent
+- **doesn't fetch**; it posts `ready` `{ path, registry, sitePages?, defaultBlocks?, catchAll? }` to the parent
   (`serializeRegistry`: each block's `type`, `label`, `description`, `fields`,
   `defaults` as plain JSON; functions and other non-JSON values are dropped
   with a console warning) and shows `loading ?? fallback` until the editor's
