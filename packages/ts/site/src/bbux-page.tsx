@@ -58,8 +58,10 @@ export function BbuxPage(props: BbuxPageProps) {
   );
 }
 
-function PreviewPage({ path, registry, fallback, loading, previewColor, defaultBlocks }: BbuxPageProps) {
-  const { blocks } = useBbuxPreview(path, registry, { color: previewColor, defaultBlocks });
+function PreviewPage(props: BbuxPageProps) {
+  const { path, registry, fallback, loading, previewColor, defaultBlocks } = props;
+  const { blocks, region } = useBbuxPreview(path, registry, { color: previewColor, defaultBlocks });
+  if (region) return <PublishedPage {...props} />;
   if (!blocks) return <>{loading ?? fallback}</>;
   return <>{renderPreviewBlocks(blocks, registry)}</>;
 }

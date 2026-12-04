@@ -22,6 +22,14 @@ export interface PageData {
   publishedAt: string | null;
 }
 
+/** A site-wide region as `GET /_bbux/region` returns it (published only). */
+export interface RegionData {
+  name: string;
+  blocks: Block[];
+  /** ISO timestamp of the last publish. */
+  publishedAt: string | null;
+}
+
 // ── Field values for the structured kinds ──
 
 /** Value of a `link` field (a button or text link). */

@@ -38,11 +38,22 @@ export type PreviewMessage =
        *  (`<BbuxCatchAll>`, declared with `configureSite({ catchAll: true })`).
        *  Absent on older sites: the editor can't add pages there. */
       catchAll?: true;
+      /** The site's regions from `configureSite({ regions })` (absent when none). */
+      regions?: PreviewRegion[];
     }
+  | { source: typeof PREVIEW_SOURCE; type: 'regionClick'; name: string }
   | { source: typeof PREVIEW_SOURCE; type: 'select'; id: string | null }
   | { source: typeof PREVIEW_SOURCE; type: 'escape' }
   | { source: typeof PREVIEW_SOURCE; type: 'hover'; id: string | null }
   | { source: typeof PREVIEW_SOURCE; type: 'error'; id: string; message: string };
+
+/** A site-wide region as the editor receives it. */
+export interface PreviewRegion {
+  name: string;
+  label: string;
+  registry: SerializedBlockDefinition[];
+  defaultBlocks: Block[];
+}
 
 /**
  * Where a dragged/inserted block will land: just above block `beforeId`, or
@@ -70,6 +81,9 @@ export type EditorMessage =
       /** Present only while a block is being dragged or inserted. */
       dropIndicator?: DropIndicator;
       theme?: PreviewTheme;
+      /** The region being edited: `blocks` are its draft, and the page shows
+       *  its published content, not selectable. Absent → the page's blocks. */
+      region?: string;
     }
   | { source: typeof EDITOR_SOURCE; type: 'scrollTo'; id: string };
 
@@ -119,6 +133,7 @@ export function readEditorMessage(event: MessageEvent): EditorMessage | null {
     if (isDropIndicator(data.dropIndicator)) {
       msg.dropIndicator = { beforeId: data.dropIndicator.beforeId, label: data.dropIndicator.label };
     }
+    if (typeof data.region === 'string' && REGION_NAME.test(data.region)) msg.region = data.region;
     if (isPreviewTheme(data.theme)) {
       msg.theme = { color: data.theme.color.trim(), foreground: data.theme.foreground.trim() };
     }
@@ -129,6 +144,8 @@ export function readEditorMessage(event: MessageEvent): EditorMessage | null {
   }
   return null;
 }
+
+const REGION_NAME = /^[a-z][a-z0-9-]{0,39}$/;
 
 function isDropIndicator(value: unknown): value is DropIndicator {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;

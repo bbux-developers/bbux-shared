@@ -11,6 +11,8 @@
 export interface OverlayTarget {
   id: string;
   label: string;
+  /** Outline a whole `<BbuxRegion>` (by name) instead of the block `id`. */
+  region?: string;
 }
 
 export interface OverlayDrop {
@@ -70,6 +72,10 @@ function cssEscape(value: string): string {
 }
 
 /** Create the overlay layer; returns `update` and `destroy`. */
+export function regionElement(name: string): Element | null {
+  return document.querySelector(`[data-bbux-region="${cssEscape(name)}"]`);
+}
+
 export function createOverlay(color: string, foreground: string = DEFAULT_PREVIEW_FOREGROUND) {
   const layer = document.createElement('div');
   layer.setAttribute('data-bbux-overlay', '');
@@ -161,7 +167,7 @@ function makeBox(color: string, foreground: string, style: 'dashed' | 'solid', k
 }
 
 function place({ box, tag }: Box, target: OverlayTarget | null) {
-  const el = target ? blockElement(target.id) : null;
+  const el = target ? (target.region ? regionElement(target.region) : blockElement(target.id)) : null;
   const rect = el ? measureBlock(el) : null;
   if (!target || !rect) {
     box.style.display = 'none';

@@ -64,7 +64,16 @@ export const registry = createRegistry([
   `main.tsx`) to list the site's pages in the editor's page switcher;
   `catchAll: true` says the router ends with `<BbuxCatchAll>`, which enables the
   editor's "New page" from any page. `getSitePages()` / `getSiteCatchAll()` read
-  it back.
+  it back. `regions: { header: { label?, registry, defaultBlocks }, … }` declares
+  site-wide regions (names: lowercase letters, digits and dashes, starting with
+  a letter); `getSiteRegions()` / `getSiteRegion(name)` read them back.
+- `<BbuxRegion name loading? initialData? baseUrl? />` — a site-wide region
+  (header, footer) declared in `configureSite({ regions })`: renders its
+  published blocks (`GET /_bbux/region?name=…`, `fetchRegion(name)`), else its
+  `defaultBlocks`. bbux stores it as the reserved page path `@<name>`, so it is
+  drafted, published and discarded like a page. Render it outside `<BbuxPage>`
+  (e.g. in the site's layout); give it a registry of its own so its blocks are
+  not offered on pages.
 - `renderBlocks(blocks, registry)` — the same rendering, for previews/prerender
   and the site's hardcoded fallback.
 - `useBlockPosition()`, `<BlockPositionProvider value>` and the `BlockPosition`
@@ -72,7 +81,7 @@ export const registry = createRegistry([
 - `isPreviewMode()`, `serializeRegistry(registry)`, `serializeBlocks(blocks)`,
   `useBbuxPreview(path, registry, { color?, defaultBlocks?, catchAll? })` and the `PreviewMessage` / `EditorMessage` /
   `PreviewTheme` / `SerializedBlockDefinition` types — see "Editor preview mode".
-- Types: `Block`, `PageData`, `FieldDef` (and each field kind), `LinkValue`,
+- Types: `Block`, `PageData`, `RegionData`, `FieldDef` (and each field kind), `LinkValue`,
   `ImageValue`, `BlockDefinition`.
 
 ## Block position
@@ -148,6 +157,15 @@ with that param **and** inside a frame; `<BbuxPage>` then:
 
 Messages are `postMessage`d to `location.origin` only, and incoming ones are
 ignored unless `event.origin === location.origin` and `source: "bbux-editor"`.
+**Regions.** `ready` also carries `regions` `[{ name, label, registry,
+defaultBlocks }]` when the site declares any. Each `<BbuxRegion>` wraps itself
+in `<div data-bbux-region="name" style="display: contents">`. While the editor
+edits the page, hovering a region outlines it ("Header: click to edit") and a
+click posts `regionClick` `{ name }` instead of `select`. A `render` with
+`region: "header"` means the editor is editing that region: its `blocks` render
+inside `<BbuxRegion name="header">` (selectable as above) and the page shows
+its published content with no block ids, so it can't be selected.
+
 Outside preview mode none of this runs (no listeners, no overlay, E1
 behaviour); during hydration the page renders as for visitors, then switches.
 

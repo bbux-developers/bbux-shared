@@ -65,8 +65,10 @@ export function BbuxCatchAll(props: BbuxCatchAllProps) {
   );
 }
 
-function PreviewCatchAll({ path, registry, notFound, layout, previewColor }: BbuxCatchAllProps) {
-  const { blocks } = useBbuxPreview(path, registry, { color: previewColor, catchAll: true });
+function PreviewCatchAll(props: BbuxCatchAllProps) {
+  const { path, registry, notFound, layout, previewColor } = props;
+  const { blocks, region } = useBbuxPreview(path, registry, { color: previewColor, catchAll: true });
+  if (region) return <PublishedCatchAll {...props} />;
   if (!blocks) return <>{notFound}</>;
   const content = renderPreviewBlocks(blocks, registry);
   return <>{layout ? layout(content, { path, title: '', description: '' }) : content}</>;

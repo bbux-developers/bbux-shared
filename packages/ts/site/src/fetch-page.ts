@@ -1,4 +1,4 @@
-import type { Block, PageData } from './types';
+import type { Block, PageData, RegionData } from './types';
 
 export interface FetchPageOptions {
   /** Origin to read from; defaults to same-origin (the site's `/_bbux/*` proxy). */
@@ -62,4 +62,42 @@ function toPageData(body: unknown, path: string): PageData | null {
     blocks,
     publishedAt: typeof body.publishedAt === 'string' ? body.publishedAt : null,
   };
+}
+
+/**
+ * Read a site-wide region's published blocks: `GET {baseUrl}/_bbux/region?name=…`.
+ * Resolves `null` when bbux has none (404) or the read fails. Never throws.
+ */
+export async function fetchRegion(
+  name: string,
+  { baseUrl, signal }: FetchPageOptions = {},
+): Promise<RegionData | null> {
+  const url = `${baseUrl ?? ''}/_bbux/region?name=${encodeURIComponent(name)}`;
+  try {
+    const res = await fetch(url, { signal, headers: { Accept: 'application/json' } });
+    if (res.status === 404) return null;
+    if (!res.ok) {
+      console.warn(`@bbux/site: GET ${url} failed with ${res.status}`);
+      return null;
+    }
+    const body: unknown = await res.json();
+    if (!isRecord(body) || !Array.isArray(body.blocks)) {
+      console.warn(`@bbux/site: GET ${url} returned an unexpected shape`);
+      return null;
+    }
+    const blocks: Block[] = [];
+    for (const raw of body.blocks) {
+      const block = toBlock(raw);
+      if (block) blocks.push(block);
+    }
+    return {
+      name: typeof body.name === 'string' ? body.name : name,
+      blocks,
+      publishedAt: typeof body.publishedAt === 'string' ? body.publishedAt : null,
+    };
+  } catch (err) {
+    if (signal?.aborted) return null;
+    console.warn(`@bbux/site: GET ${url} failed`, err);
+    return null;
+  }
 }
