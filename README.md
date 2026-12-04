@@ -23,6 +23,7 @@ packages/
     health/    — /health: 503 until MarkReady, then 200 (+ optional checks)
     devlogin/  — local-only "Continue as <seeded user>" sign-in
     secretbox/ — AES-256-GCM seal/open with a SHA-256-derived key
+    siteproxy/ — /_bbux/* → bbux-cms for a site on its own Fly app (keeps Host, strips like the runner)
 ```
 
 Each `packages/go/<name>` is its **own Go module**
@@ -57,6 +58,9 @@ _, err = seed.Maybe(ctx, seed.Options{IsEmpty: seed.EmptyWhenNoRows(db, "SELECT 
 h := health.New(health.WithCheck("db", db.PingContext)); mux.Handle("/health", h); /* migrate… */ h.MarkReady()
 
 // devlogin: only built when DEV_LOGIN=true, not on Fly, and the allow-list is set
+// siteproxy: a prod site on its own Fly app answers /_bbux/* (public read + site editor) like the runner
+bbux, err := siteproxy.New(siteproxy.DefaultCMSURL); mux.Handle(siteproxy.Prefix, bbux)
+
 if dl, err := devlogin.New(devlogin.Config{Lookup: findUser, SignIn: devlogin.SuperTokensSignIn(linkUser)}); err == nil { dl.Register(mux) }
 
 // secretbox: seal secrets at rest
