@@ -10,13 +10,17 @@ import {
 import { BlockPositionProvider, blockPositions } from '../block-position';
 import type { BlockRegistry } from '../registry';
 import type { Block } from '../types';
-import { DEFAULT_PREVIEW_COLOR, blockElement, createOverlay, measureBlock } from './overlay';
+import {
+  DEFAULT_PREVIEW_COLOR,
+  DEFAULT_PREVIEW_FOREGROUND,
+  blockElement, createOverlay, measureBlock } from './overlay';
 import { getSiteCatchAll, getSitePages } from '../site';
 import {
   PREVIEW_SOURCE,
   postToEditor,
   type DropIndicator,
   type PreviewMessage,
+  type PreviewTheme,
   readEditorMessage,
   serializeBlocks,
   serializeRegistry,
@@ -47,7 +51,7 @@ export function useBbuxPreview(
   path: string,
   registry: BlockRegistry,
   {
-    color = DEFAULT_PREVIEW_COLOR,
+    color,
     defaultBlocks,
     catchAll = false,
   }: { color?: string; defaultBlocks?: readonly Block[]; catchAll?: boolean } = {},
@@ -58,6 +62,11 @@ export function useBbuxPreview(
     hoverId: null,
     dropIndicator: null,
   });
+  const [editorTheme, setEditorTheme] = useState<PreviewTheme | null>(null);
+  const outlineColor = color ?? editorTheme?.color ?? DEFAULT_PREVIEW_COLOR;
+  const outlineForeground = color
+    ? DEFAULT_PREVIEW_FOREGROUND
+    : (editorTheme?.foreground ?? DEFAULT_PREVIEW_FOREGROUND);
 
   // Read at announce time, so an inline array doesn't re-announce every render.
   const defaultBlocksRef = useRef(defaultBlocks);
@@ -75,6 +84,12 @@ export function useBbuxPreview(
           hoverId: msg.hoverId ?? null,
           dropIndicator: msg.dropIndicator ?? null,
         });
+        const theme = msg.theme;
+        if (theme) {
+          setEditorTheme((t) =>
+            t?.color === theme.color && t.foreground === theme.foreground ? t : theme,
+          );
+        }
       } else {
         scrollToBlock(msg.id);
       }
@@ -152,12 +167,12 @@ export function useBbuxPreview(
   // The overlay layer lives for as long as preview mode is mounted.
   const overlay = useRef<ReturnType<typeof createOverlay> | null>(null);
   useLayoutEffect(() => {
-    overlay.current = createOverlay(color);
+    overlay.current = createOverlay(outlineColor, outlineForeground);
     return () => {
       overlay.current?.destroy();
       overlay.current = null;
     };
-  }, [color]);
+  }, [outlineColor, outlineForeground]);
   useLayoutEffect(() => {
     const labelOf = (id: string | null) => {
       if (!id) return null;
@@ -170,7 +185,7 @@ export function useBbuxPreview(
       hover: labelOf(state.hoverId),
       drop: state.dropIndicator,
     });
-  }, [state, registry, color]);
+  }, [state, registry, outlineColor, outlineForeground]);
 
   return state;
 }

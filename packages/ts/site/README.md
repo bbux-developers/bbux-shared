@@ -71,7 +71,7 @@ export const registry = createRegistry([
   / `BlockNeighbour` types — see "Block position".
 - `isPreviewMode()`, `serializeRegistry(registry)`, `serializeBlocks(blocks)`,
   `useBbuxPreview(path, registry, { color?, defaultBlocks?, catchAll? })` and the `PreviewMessage` / `EditorMessage` /
-  `SerializedBlockDefinition` types — see "Editor preview mode".
+  `PreviewTheme` / `SerializedBlockDefinition` types — see "Editor preview mode".
 - Types: `Block`, `PageData`, `FieldDef` (and each field kind), `LinkValue`,
   `ImageValue`, `BlockDefinition`.
 

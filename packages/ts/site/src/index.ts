@@ -52,5 +52,6 @@ export {
   type DropIndicator,
   type EditorMessage,
   type PreviewMessage,
+  type PreviewTheme,
   type SerializedBlockDefinition,
 } from './preview/protocol';

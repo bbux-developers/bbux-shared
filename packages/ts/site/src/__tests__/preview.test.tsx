@@ -260,6 +260,26 @@ describe('preview mode', () => {
     expect(selected.style.borderColor).toBe('rgb(255, 0, 0)');
   });
 
+  it('outlines in the theme colour the editor sends unless the site sets previewColor', () => {
+    stubRects();
+    enterPreview();
+    const { unmount } = render(<BbuxPage path="/" registry={registry} fallback={<Fallback />} />);
+    const selected = () => document.querySelector('[data-bbux-overlay-box="selected"]') as HTMLElement;
+    fromEditor({ type: 'render', blocks, selectedId: 'c1' });
+    expect(selected().style.borderColor).toBe('rgb(37, 99, 235)');
+    fromEditor({ type: 'render', blocks, selectedId: 'c1', theme: { color: '#eab308', foreground: '#1c1917' } });
+    expect(selected().style.borderColor).toBe('rgb(234, 179, 8)');
+    expect(selected().style.display).toBe('block');
+    expect((selected().firstChild as HTMLElement).style.color).toBe('rgb(28, 25, 23)');
+    fromEditor({ type: 'render', blocks, selectedId: 'c1', theme: { color: 'red;x', foreground: '#000' } });
+    expect(selected().style.borderColor).toBe('rgb(234, 179, 8)');
+    unmount();
+
+    render(<BbuxPage path="/" registry={registry} fallback={<Fallback />} previewColor="#ff0000" />);
+    fromEditor({ type: 'render', blocks, selectedId: 'c1', theme: { color: '#eab308', foreground: '#1c1917' } });
+    expect(selected().style.borderColor).toBe('rgb(255, 0, 0)');
+  });
+
   describe('drop indicator', () => {
     const line = () => document.querySelector('[data-bbux-overlay-box="drop"]') as HTMLElement;
 

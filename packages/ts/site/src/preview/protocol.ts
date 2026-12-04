@@ -54,6 +54,11 @@ export interface DropIndicator {
   label: string;
 }
 
+export interface PreviewTheme {
+  color: string;
+  foreground: string;
+}
+
 /** editor → preview. */
 export type EditorMessage =
   | {
@@ -64,6 +69,7 @@ export type EditorMessage =
       hoverId?: string | null;
       /** Present only while a block is being dragged or inserted. */
       dropIndicator?: DropIndicator;
+      theme?: PreviewTheme;
     }
   | { source: typeof EDITOR_SOURCE; type: 'scrollTo'; id: string };
 
@@ -113,6 +119,9 @@ export function readEditorMessage(event: MessageEvent): EditorMessage | null {
     if (isDropIndicator(data.dropIndicator)) {
       msg.dropIndicator = { beforeId: data.dropIndicator.beforeId, label: data.dropIndicator.label };
     }
+    if (isPreviewTheme(data.theme)) {
+      msg.theme = { color: data.theme.color.trim(), foreground: data.theme.foreground.trim() };
+    }
     return msg;
   }
   if (data.type === 'scrollTo' && typeof data.id === 'string') {
@@ -125,6 +134,19 @@ function isDropIndicator(value: unknown): value is DropIndicator {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const d = value as Record<string, unknown>;
   return (d.beforeId === null || typeof d.beforeId === 'string') && typeof d.label === 'string';
+}
+
+const CSS_COLOR = /^(#[0-9a-f]{3,8}|(rgb|rgba|hsl|hsla|oklch|oklab|lab|lch|color)\([0-9a-z\s.,%/+-]*\))$/i;
+
+function isPreviewTheme(value: unknown): value is PreviewTheme {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const t = value as Record<string, unknown>;
+  return (
+    typeof t.color === 'string' &&
+    typeof t.foreground === 'string' &&
+    CSS_COLOR.test(t.color.trim()) &&
+    CSS_COLOR.test(t.foreground.trim())
+  );
 }
 
 function isBlock(value: unknown): value is Block {

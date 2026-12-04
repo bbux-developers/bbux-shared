@@ -31,7 +31,7 @@ export interface BbuxCatchAllProps {
   initialData?: PageData | null;
   /** Origin for the read; defaults to same-origin. */
   baseUrl?: string;
-  /** Outline colour in the editor's preview mode (default `#2563eb`). */
+  /** Outline colour in the editor's preview mode (default: the editor's `theme`, else `#2563eb`). */
   previewColor?: string;
 }
 

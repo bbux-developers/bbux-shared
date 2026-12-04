@@ -27,6 +27,7 @@ export interface OverlayState {
 }
 
 export const DEFAULT_PREVIEW_COLOR = '#2563eb';
+export const DEFAULT_PREVIEW_FOREGROUND = '#fff';
 
 export function blockElement(id: string): Element | null {
   return document.querySelector(`[data-bbux-block-id="${cssEscape(id)}"]`);
@@ -69,7 +70,7 @@ function cssEscape(value: string): string {
 }
 
 /** Create the overlay layer; returns `update` and `destroy`. */
-export function createOverlay(color: string) {
+export function createOverlay(color: string, foreground: string = DEFAULT_PREVIEW_FOREGROUND) {
   const layer = document.createElement('div');
   layer.setAttribute('data-bbux-overlay', '');
   layer.setAttribute('aria-hidden', 'true');
@@ -80,9 +81,9 @@ export function createOverlay(color: string) {
     zIndex: '2147483647',
     overflow: 'hidden',
   });
-  const hoverBox = makeBox(color, 'dashed', 'hover');
-  const selectedBox = makeBox(color, 'solid', 'selected');
-  const dropLine = makeDropLine(color);
+  const hoverBox = makeBox(color, foreground, 'dashed', 'hover');
+  const selectedBox = makeBox(color, foreground, 'solid', 'selected');
+  const dropLine = makeDropLine(color, foreground);
   layer.append(hoverBox.box, selectedBox.box, dropLine.box);
   document.body.appendChild(layer);
 
@@ -134,7 +135,7 @@ interface Box {
   tag: HTMLSpanElement;
 }
 
-function makeBox(color: string, style: 'dashed' | 'solid', kind: string): Box {
+function makeBox(color: string, foreground: string, style: 'dashed' | 'solid', kind: string): Box {
   const box = document.createElement('div');
   box.setAttribute('data-bbux-overlay-box', kind);
   Object.assign(box.style, {
@@ -150,7 +151,7 @@ function makeBox(color: string, style: 'dashed' | 'solid', kind: string): Box {
     height: '20px',
     padding: '0 8px',
     background: color,
-    color: '#fff',
+    color: foreground,
     font: '600 11px/20px Inter, system-ui, sans-serif',
     whiteSpace: 'nowrap',
     borderRadius: '4px 4px 0 0',
@@ -182,7 +183,7 @@ function place({ box, tag }: Box, target: OverlayTarget | null) {
 
 const DROP_LINE_PX = 3;
 
-function makeDropLine(color: string): Box {
+function makeDropLine(color: string, foreground: string): Box {
   const box = document.createElement('div');
   box.setAttribute('data-bbux-overlay-box', 'drop');
   Object.assign(box.style, {
@@ -199,7 +200,7 @@ function makeDropLine(color: string): Box {
     height: '20px',
     padding: '0 8px',
     background: color,
-    color: '#fff',
+    color: foreground,
     font: '600 11px/20px Inter, system-ui, sans-serif',
     whiteSpace: 'nowrap',
     borderRadius: '4px',
