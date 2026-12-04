@@ -159,12 +159,14 @@ Messages are `postMessage`d to `location.origin` only, and incoming ones are
 ignored unless `event.origin === location.origin` and `source: "bbux-editor"`.
 **Regions.** `ready` also carries `regions` `[{ name, label, registry,
 defaultBlocks }]` when the site declares any. Each `<BbuxRegion>` wraps itself
-in `<div data-bbux-region="name" style="display: contents">`. While the editor
-edits the page, hovering a region outlines it ("Header: click to edit") and a
-click posts `regionClick` `{ name }` instead of `select`. A `render` with
-`region: "header"` means the editor is editing that region: its `blocks` render
-inside `<BbuxRegion name="header">` (selectable as above) and the page shows
-its published content with no block ids, so it can't be selected.
+in `<div data-bbux-region="name" style="display: contents">`. A `render` may
+carry `regions: { header: Block[], … }`, the editor's draft of each region: they
+render inside their `<BbuxRegion>` with block ids, so their blocks are selected,
+hovered and outlined exactly like the page's (block ids are unique across the
+page and its regions). A region without a draft shows its published content,
+not selectable. `blocks` may be absent (the editor has no draft of the page): the
+page keeps its own content. `dropIndicator.region` draws an end-of-list drop line
+(`beforeId: null`) after that region's last block instead of the page's.
 
 Outside preview mode none of this runs (no listeners, no overlay, E1
 behaviour); during hydration the page renders as for visitors, then switches.

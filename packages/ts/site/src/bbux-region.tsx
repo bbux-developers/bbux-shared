@@ -3,7 +3,7 @@ import { renderBlocks } from './bbux-page';
 import { fetchRegion } from './fetch-page';
 import { renderPreviewBlocks } from './preview/bbux-preview';
 import { isPreviewMode } from './preview/protocol';
-import { getRegionPreview, subscribeRegionPreview } from './preview/region-store';
+import { getRegionDrafts, subscribeRegionDrafts } from './preview/region-store';
 import { getSiteRegion, type ConfiguredSiteRegion } from './site';
 import type { RegionData } from './types';
 
@@ -28,9 +28,8 @@ const noSubscribe = () => () => {};
 
 /**
  * Render a site-wide region (header, footer): its published blocks, else the
- * `defaultBlocks` from `configureSite`. In the editor's preview it is outlined
- * as a whole; clicking it asks the editor to edit it, and while the editor
- * does, it renders the draft blocks, selectable like a page's.
+ * `defaultBlocks` from `configureSite`. In the editor's preview it renders the
+ * region's draft blocks, selectable like a page's, once the editor sends them.
  */
 export function BbuxRegion(props: BbuxRegionProps) {
   const preview = useSyncExternalStore(noSubscribe, isPreviewMode, () => false);
@@ -49,15 +48,11 @@ export function BbuxRegion(props: BbuxRegionProps) {
 type Resolved = BbuxRegionProps & { region: ConfiguredSiteRegion };
 
 function PreviewRegion(props: Resolved) {
-  const { target, blocks } = useSyncExternalStore(
-    subscribeRegionPreview,
-    getRegionPreview,
-    getRegionPreview,
-  );
-  const editing = target === props.name && blocks;
+  const drafts = useSyncExternalStore(subscribeRegionDrafts, getRegionDrafts, getRegionDrafts);
+  const draft = drafts[props.name];
   return (
     <div data-bbux-region={props.name} style={{ display: 'contents' }}>
-      {editing ? renderPreviewBlocks(blocks, props.region.registry) : <PublishedRegion {...props} />}
+      {draft ? renderPreviewBlocks(draft, props.region.registry) : <PublishedRegion {...props} />}
     </div>
   );
 }

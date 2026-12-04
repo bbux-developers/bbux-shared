@@ -138,35 +138,73 @@ describe('BbuxRegion', () => {
       ]);
     });
 
-    it('asks the editor to edit a region clicked while editing the page', () => {
+    it('keeps the published region, unselectable, until the editor sends its draft', () => {
       const post = mount();
       fromEditor({ type: 'render', blocks: page });
       expect(screen.getByText('Page draft')).toBeInTheDocument();
+      expect(screen.getByText('Default link').closest('[data-bbux-block-id]')).toBeNull();
       post.mockClear();
       fireEvent.click(screen.getByText('Default link'));
-      expect(sent(post)).toEqual([{ source: 'bbux-preview', type: 'regionClick', name: 'header' }]);
+      expect(sent(post)).toEqual([{ source: 'bbux-preview', type: 'select', id: null }]);
     });
 
-    it('renders the region draft selectable and the page unselectable while editing the region', async () => {
+    it('renders region drafts selectable alongside the page draft', async () => {
       const post = mount();
       fromEditor({
         type: 'render',
-        region: 'header',
-        blocks: [{ id: 'r1', type: 'NavBar', props: { links: [{ label: 'Draft link', href: '/d' }] } }],
+        blocks: page,
+        regions: {
+          header: [{ id: 'r1', type: 'NavBar', props: { links: [{ label: 'Draft link', href: '/d' }] } }],
+        },
       });
       await act(async () => {});
       expect(screen.getByText('Draft link').closest('[data-bbux-block-id]')?.getAttribute('data-bbux-block-id')).toBe('r1');
-      expect(screen.getByText('Page default').closest('[data-bbux-block-id]')).toBeNull();
+      expect(screen.getByText('Page draft').closest('[data-bbux-block-id]')?.getAttribute('data-bbux-block-id')).toBe('h1');
       post.mockClear();
       fireEvent.click(screen.getByText('Draft link'));
       expect(sent(post)).toEqual([{ source: 'bbux-preview', type: 'select', id: 'r1' }]);
       post.mockClear();
-      fireEvent.click(screen.getByText('Page default'));
-      expect(sent(post)).toEqual([{ source: 'bbux-preview', type: 'select', id: null }]);
+      fireEvent.click(screen.getByText('Page draft'));
+      expect(sent(post)).toEqual([{ source: 'bbux-preview', type: 'select', id: 'h1' }]);
+    });
 
-      fromEditor({ type: 'render', blocks: page });
-      expect(screen.getByText('Default link').closest('[data-bbux-block-id]')).toBeNull();
-      expect(screen.getByText('Page draft')).toBeInTheDocument();
+    it('keeps the page content when the editor sends only region drafts', async () => {
+      mount();
+      fromEditor({
+        type: 'render',
+        regions: { header: [{ id: 'r1', type: 'NavBar', props: { links: [{ label: 'Draft link', href: '/d' }] } }] },
+      });
+      await act(async () => {});
+      expect(screen.getByText('Draft link')).toBeInTheDocument();
+      expect(screen.getByText('Page default')).toBeInTheDocument();
+    });
+
+    it('draws the end-of-region drop line after the region\'s last block, not the page\'s', async () => {
+      mount();
+      fromEditor({
+        type: 'render',
+        blocks: page,
+        regions: { header: [{ id: 'r1', type: 'NavBar', props: { links: [{ label: 'Draft link', href: '/d' }] } }] },
+        dropIndicator: { beforeId: null, label: 'Drop here', region: 'header' },
+      });
+      await act(async () => {});
+      const rects = new Map<Element, DOMRect>();
+      const at = (top: number) => ({ top, left: 0, right: 100, bottom: top + 10, width: 100, height: 10, x: 0, y: top, toJSON: () => ({}) }) as DOMRect;
+      rects.set(screen.getByTestId('nav'), at(0));
+      rects.set(screen.getByText('Page draft').closest('[data-bbux-block-id] > *')!, at(100));
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+        return rects.get(this) ?? at(0);
+      });
+      fromEditor({
+        type: 'render',
+        blocks: page,
+        regions: { header: [{ id: 'r1', type: 'NavBar', props: { links: [{ label: 'Draft link', href: '/d' }] } }] },
+        dropIndicator: { beforeId: null, label: 'Drop here!', region: 'header' },
+      });
+      await act(async () => {});
+      const line = document.querySelector<HTMLElement>('[data-bbux-overlay-box="drop"]')!;
+      expect(line.style.display).toBe('block');
+      expect(parseFloat(line.style.top)).toBeLessThan(20);
     });
   });
 });

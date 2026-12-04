@@ -41,7 +41,6 @@ export type PreviewMessage =
       /** The site's regions from `configureSite({ regions })` (absent when none). */
       regions?: PreviewRegion[];
     }
-  | { source: typeof PREVIEW_SOURCE; type: 'regionClick'; name: string }
   | { source: typeof PREVIEW_SOURCE; type: 'select'; id: string | null }
   | { source: typeof PREVIEW_SOURCE; type: 'escape' }
   | { source: typeof PREVIEW_SOURCE; type: 'hover'; id: string | null }
@@ -57,12 +56,13 @@ export interface PreviewRegion {
 
 /**
  * Where a dragged/inserted block will land: just above block `beforeId`, or
- * after the last block when `beforeId` is null. `label` is the tag on the line
- * (e.g. "Drop above Services").
+ * after the last block of `region` (the page when absent) when `beforeId` is
+ * null. `label` is the tag on the line (e.g. "Drop above Services").
  */
 export interface DropIndicator {
   beforeId: string | null;
   label: string;
+  region?: string;
 }
 
 export interface PreviewTheme {
@@ -75,15 +75,16 @@ export type EditorMessage =
   | {
       source: typeof EDITOR_SOURCE;
       type: 'render';
-      blocks: Block[];
+      /** The page's draft. Absent → the page keeps its own (not editable) content. */
+      blocks?: Block[];
       selectedId?: string | null;
       hoverId?: string | null;
       /** Present only while a block is being dragged or inserted. */
       dropIndicator?: DropIndicator;
       theme?: PreviewTheme;
-      /** The region being edited: `blocks` are its draft, and the page shows
-       *  its published content, not selectable. Absent → the page's blocks. */
-      region?: string;
+      /** Draft blocks per region name, rendered selectable inside each
+       *  `<BbuxRegion>`. A region left out shows its published content. */
+      regions?: Record<string, Block[]>;
     }
   | { source: typeof EDITOR_SOURCE; type: 'scrollTo'; id: string };
 
@@ -120,20 +121,22 @@ export function readEditorMessage(event: MessageEvent): EditorMessage | null {
   const data = event.data as Record<string, unknown> | null;
   if (!data || typeof data !== 'object' || data.source !== EDITOR_SOURCE) return null;
   if (data.type === 'render') {
-    if (!Array.isArray(data.blocks)) return null;
-    const blocks = data.blocks.filter(isBlock);
+    if (data.blocks !== undefined && !Array.isArray(data.blocks)) return null;
     const msg: EditorMessage = {
       source: EDITOR_SOURCE,
       type: 'render',
-      blocks,
       selectedId: typeof data.selectedId === 'string' ? data.selectedId : null,
       hoverId: typeof data.hoverId === 'string' ? data.hoverId : null,
     };
+    if (Array.isArray(data.blocks)) msg.blocks = data.blocks.filter(isBlock);
     // A malformed indicator is ignored (no line), not a reason to drop the render.
     if (isDropIndicator(data.dropIndicator)) {
-      msg.dropIndicator = { beforeId: data.dropIndicator.beforeId, label: data.dropIndicator.label };
+      const { beforeId, label, region } = data.dropIndicator;
+      msg.dropIndicator = { beforeId, label };
+      if (typeof region === 'string' && REGION_NAME.test(region)) msg.dropIndicator.region = region;
     }
-    if (typeof data.region === 'string' && REGION_NAME.test(data.region)) msg.region = data.region;
+    const regions = readRegionDrafts(data.regions);
+    if (regions) msg.regions = regions;
     if (isPreviewTheme(data.theme)) {
       msg.theme = { color: data.theme.color.trim(), foreground: data.theme.foreground.trim() };
     }
@@ -146,6 +149,15 @@ export function readEditorMessage(event: MessageEvent): EditorMessage | null {
 }
 
 const REGION_NAME = /^[a-z][a-z0-9-]{0,39}$/;
+
+function readRegionDrafts(value: unknown): Record<string, Block[]> | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const out: Record<string, Block[]> = {};
+  for (const [name, blocks] of Object.entries(value as Record<string, unknown>)) {
+    if (REGION_NAME.test(name) && Array.isArray(blocks)) out[name] = blocks.filter(isBlock);
+  }
+  return out;
+}
 
 function isDropIndicator(value: unknown): value is DropIndicator {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;

@@ -11,14 +11,13 @@
 export interface OverlayTarget {
   id: string;
   label: string;
-  /** Outline a whole `<BbuxRegion>` (by name) instead of the block `id`. */
-  region?: string;
 }
 
 export interface OverlayDrop {
-  /** Draw the line just above this block; null → after the last block. */
+  /** Draw the line just above this block; null → after the last block of `region` (the page when absent). */
   beforeId: string | null;
   label: string;
+  region?: string;
 }
 
 export interface OverlayState {
@@ -167,7 +166,7 @@ function makeBox(color: string, foreground: string, style: 'dashed' | 'solid', k
 }
 
 function place({ box, tag }: Box, target: OverlayTarget | null) {
-  const el = target ? (target.region ? regionElement(target.region) : blockElement(target.id)) : null;
+  const el = target ? blockElement(target.id) : null;
   const rect = el ? measureBlock(el) : null;
   if (!target || !rect) {
     box.style.display = 'none';
@@ -215,9 +214,13 @@ function makeDropLine(color: string, foreground: string): Box {
   return { box, tag };
 }
 
-/** The last block (in document order) that has a rendered box. */
-function lastBlockRect(): BlockRect | null {
-  const all = document.querySelectorAll('[data-bbux-block-id]');
+/** The last block (in document order) of a region, or of the page outside every region, that has a rendered box. */
+function lastBlockRect(region: string | undefined): BlockRect | null {
+  const scope = region ? regionElement(region) : document;
+  if (!scope) return null;
+  const all = Array.from(scope.querySelectorAll('[data-bbux-block-id]')).filter(
+    (el) => !!region || !el.closest('[data-bbux-region]'),
+  );
   for (let i = all.length - 1; i >= 0; i--) {
     const rect = measureBlock(all[i]!);
     if (rect) return rect;
@@ -234,7 +237,7 @@ function placeDrop({ box, tag }: Box, drop: OverlayDrop | null) {
       rect = el ? measureBlock(el) : null;
       y = rect ? rect.top : 0;
     } else {
-      rect = lastBlockRect();
+      rect = lastBlockRect(drop.region);
       y = rect ? rect.top + rect.height : 0;
     }
   }

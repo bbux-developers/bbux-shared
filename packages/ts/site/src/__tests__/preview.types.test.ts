@@ -26,8 +26,9 @@ const dragging: EditorMessage = {
 // @ts-expect-error a drop indicator needs a label
 const noLabel: EditorMessage = { source: 'bbux-editor', type: 'render', blocks: [], dropIndicator: { beforeId: 'b' } };
 const scroll: EditorMessage = { source: 'bbux-editor', type: 'scrollTo', id: 'b' };
-// @ts-expect-error render needs blocks
-const noBlocks: EditorMessage = { source: 'bbux-editor', type: 'render' };
+const regionsOnly: EditorMessage = { source: 'bbux-editor', type: 'render', regions: { header: [] } };
+// @ts-expect-error region drafts are block lists
+const badRegions: EditorMessage = { source: 'bbux-editor', type: 'render', regions: { header: 'x' } };
 
 const serialised: SerializedBlockDefinition[] = serializeRegistry(registry);
 const flag: boolean = isPreviewMode();
@@ -36,4 +37,4 @@ serialised[0]!.component;
 type HookResult = ReturnType<typeof useBbuxPreview>;
 const selected: string | null = ({} as HookResult).selectedId;
 
-void [dragging, noLabel, ready, hoverNone, err, badSelect, wrongSource, render, scroll, noBlocks, flag, selected];
+void [dragging, noLabel, ready, hoverNone, err, badSelect, wrongSource, render, scroll, regionsOnly, badRegions, flag, selected];

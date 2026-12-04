@@ -1,26 +1,23 @@
 import type { Block } from '../types';
 
-export interface RegionPreview {
-  target: string | null;
-  blocks: Block[] | null;
-}
+export type RegionDrafts = Readonly<Record<string, Block[]>>;
 
-const EMPTY: RegionPreview = { target: null, blocks: null };
-let snapshot: RegionPreview = EMPTY;
+const EMPTY: RegionDrafts = {};
+let snapshot: RegionDrafts = EMPTY;
 const listeners = new Set<() => void>();
 
-export function setRegionPreview(target: string | null, blocks: Block[] | null): void {
-  const next = target ? { target, blocks } : EMPTY;
-  if (next.target === snapshot.target && next.blocks === snapshot.blocks) return;
+export function setRegionDrafts(drafts: RegionDrafts | null): void {
+  const next = drafts ?? EMPTY;
+  if (next === snapshot) return;
   snapshot = next;
   for (const l of listeners) l();
 }
 
-export function getRegionPreview(): RegionPreview {
+export function getRegionDrafts(): RegionDrafts {
   return snapshot;
 }
 
-export function subscribeRegionPreview(listener: () => void): () => void {
+export function subscribeRegionDrafts(listener: () => void): () => void {
   listeners.add(listener);
   return () => listeners.delete(listener);
 }

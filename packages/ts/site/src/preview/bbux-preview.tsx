@@ -15,7 +15,7 @@ import {
   DEFAULT_PREVIEW_FOREGROUND,
   blockElement, createOverlay, measureBlock } from './overlay';
 import { getSiteCatchAll, getSitePages, getSiteRegion, getSiteRegions } from '../site';
-import { setRegionPreview } from './region-store';
+import { setRegionDrafts } from './region-store';
 import {
   PREVIEW_SOURCE,
   postToEditor,
@@ -37,11 +37,8 @@ export interface PreviewState {
   hoverId: string | null;
   /** Where a dragged/inserted block will land, or null when nothing is moving. */
   dropIndicator: DropIndicator | null;
-  /** The site-wide region the editor is editing (its blocks are `blocks`), or
-   *  null when it is editing this page. */
-  region: string | null;
-  /** A region (not the one being edited) under the mouse, outlined as "click to edit". */
-  regionHover: string | null;
+  /** Draft blocks per site-wide region, from the editor's `render`. */
+  regions: Record<string, Block[]>;
 }
 
 /**
@@ -51,8 +48,8 @@ export interface PreviewState {
  * mounted, keeps the blocks/selection/hover the editor sends, reports clicks
  * (`select`, id null off any block), `Escape` (`escape`) and mouse moves (`hover`, throttled) on blocks, follows
  * `scrollTo`, and draws the hover/selected outlines and the drop line. Also
- * announces the site's regions, reports clicks on a region the editor isn't
- * editing (`regionClick`) and hands region drafts to `<BbuxRegion>`. Use only when
+ * announces the site's regions and hands their drafts to `<BbuxRegion>`, whose
+ * blocks are then selectable like the page's. Use only when
  * `isPreviewMode()` is true; `<BbuxPage>` does this for you.
  */
 export function useBbuxPreview(
@@ -69,11 +66,8 @@ export function useBbuxPreview(
     selectedId: null,
     hoverId: null,
     dropIndicator: null,
-    region: null,
-    regionHover: null,
+    regions: {},
   });
-  const regionRef = useRef<string | null>(null);
-  regionRef.current = state.region;
   const [editorTheme, setEditorTheme] = useState<PreviewTheme | null>(null);
   const outlineColor = color ?? editorTheme?.color ?? DEFAULT_PREVIEW_COLOR;
   const outlineForeground = color
@@ -90,16 +84,15 @@ export function useBbuxPreview(
       const msg = readEditorMessage(event);
       if (!msg) return;
       if (msg.type === 'render') {
-        const region = msg.region ?? null;
-        setState((s) => ({
-          blocks: msg.blocks,
+        const regions = msg.regions ?? {};
+        setState({
+          blocks: msg.blocks ?? null,
           selectedId: msg.selectedId ?? null,
           hoverId: msg.hoverId ?? null,
           dropIndicator: msg.dropIndicator ?? null,
-          region,
-          regionHover: s.regionHover === region ? null : s.regionHover,
-        }));
-        setRegionPreview(region, region ? msg.blocks : null);
+          regions,
+        });
+        setRegionDrafts(regions);
         const theme = msg.theme;
         if (theme) {
           setEditorTheme((t) =>
@@ -133,7 +126,7 @@ export function useBbuxPreview(
     postToEditor(ready);
     return () => {
       window.removeEventListener('message', onMessage);
-      setRegionPreview(null, null);
+      setRegionDrafts(null);
     };
   }, [path, registry, catchAll]);
 
@@ -160,17 +153,8 @@ export function useBbuxPreview(
       else pending = setTimeout(sendHover, wait);
     };
 
-    const setRegionHover = (name: string | null) =>
-      setState((s) => (s.regionHover === name ? s : { ...s, regionHover: name }));
-
     const onClick = (event: MouseEvent) => {
       const target = event.target instanceof Element ? event.target : null;
-      const region = otherRegionOf(target, regionRef.current);
-      if (region) {
-        event.preventDefault();
-        postToEditor({ source: PREVIEW_SOURCE, type: 'regionClick', name: region });
-        return;
-      }
       const id = blockIdOf(target);
       if (id) event.preventDefault();
       else if (target?.closest('a[href]')) {
@@ -186,14 +170,9 @@ export function useBbuxPreview(
     };
     const onMove = (event: MouseEvent) => {
       const target = event.target instanceof Element ? event.target : null;
-      const region = otherRegionOf(target, regionRef.current);
-      setRegionHover(region);
-      queueHover(region ? null : blockIdOf(target));
+      queueHover(blockIdOf(target));
     };
-    const onLeave = () => {
-      setRegionHover(null);
-      queueHover(null);
-    };
+    const onLeave = () => queueHover(null);
 
     document.addEventListener('click', onClick, true);
     document.addEventListener('keydown', onKeyDown, true);
@@ -218,25 +197,18 @@ export function useBbuxPreview(
     };
   }, [outlineColor, outlineForeground]);
   useLayoutEffect(() => {
-    const blockRegistry = state.region
-      ? (getSiteRegion(state.region)?.registry ?? registry)
-      : registry;
     const labelOf = (id: string | null) => {
       if (!id) return null;
-      const block = state.blocks?.find((b) => b.id === id);
-      if (!block) return null;
-      return { id, label: blockRegistry.get(block.type)?.label ?? block.type };
+      const found = findBlock(state, id);
+      if (!found) return null;
+      const blockRegistry = found.region
+        ? (getSiteRegion(found.region)?.registry ?? registry)
+        : registry;
+      return { id, label: blockRegistry.get(found.block.type)?.label ?? found.block.type };
     };
-    const regionHover = state.regionHover
-      ? {
-          id: '',
-          region: state.regionHover,
-          label: `${getSiteRegion(state.regionHover)?.label ?? state.regionHover}: click to edit`,
-        }
-      : null;
     overlay.current?.update({
       selected: labelOf(state.selectedId),
-      hover: regionHover ?? labelOf(state.hoverId),
+      hover: labelOf(state.hoverId),
       drop: state.dropIndicator,
     });
   }, [state, registry, outlineColor, outlineForeground]);
@@ -244,9 +216,14 @@ export function useBbuxPreview(
   return state;
 }
 
-function otherRegionOf(target: Element | null, editing: string | null): string | null {
-  const name = target?.closest('[data-bbux-region]')?.getAttribute('data-bbux-region') ?? null;
-  return name && name !== editing && getSiteRegion(name) ? name : null;
+function findBlock(state: PreviewState, id: string): { block: Block; region: string | null } | null {
+  const own = state.blocks?.find((b) => b.id === id);
+  if (own) return { block: own, region: null };
+  for (const [region, blocks] of Object.entries(state.regions)) {
+    const block = blocks.find((b) => b.id === id);
+    if (block) return { block, region };
+  }
+  return null;
 }
 
 function blockIdOf(target: Element | null): string | null {
