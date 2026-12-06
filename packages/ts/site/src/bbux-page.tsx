@@ -118,7 +118,7 @@ export function renderBlocks(
     const Component = def.component;
     out.push(
       <BlockPositionProvider key={block.id} value={position}>
-        <Component {...resolveBindings({ ...def.defaults, ...block.props }, def.fields, entry)} />
+        <Component {...def.defaults} {...resolveBindings(block.props, def.fields, entry)} />
       </BlockPositionProvider>,
     );
   });

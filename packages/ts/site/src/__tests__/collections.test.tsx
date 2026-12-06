@@ -224,6 +224,12 @@ describe('collections', () => {
     expect(fetchMock.mock.calls.some(([u]) => u === '/_bbux/page?path=%2Fprojects%2F%3Aslug')).toBe(true);
 
     rerender(
+      <BbuxEntryPage collection="projects" value="officer" registry={registry} defaultBlocks={template} notFound={<p>Not found</p>} />,
+    );
+    expect(await screen.findByRole('heading', { name: 'Officer Rec' })).toBeInTheDocument();
+    expect(screen.getByRole('presentation')).toHaveAttribute('src', '/default.jpg');
+
+    rerender(
       <BbuxEntryPage collection="projects" value="nope" registry={registry} defaultBlocks={template} notFound={<p>Not found</p>} />,
     );
     expect(screen.getByText('Not found')).toBeInTheDocument();
