@@ -38,6 +38,10 @@ export interface LinkValue {
   href: string;
   /** Open in a new tab (the editor's "Open in new tab" switch). */
   newTab?: boolean;
+  /** A collection entry this links to: rendered at the entry's current path
+   *  (`useLinkHref`), so renaming its slug doesn't break the link. `href` is
+   *  the path when the link was picked, used until the collection loads. */
+  entry?: { collection: string; id: string };
 }
 
 /** Value of an `image` field. */

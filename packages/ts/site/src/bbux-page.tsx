@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { resolveBindings, useEntry, type EntryContextValue } from './bindings';
 import { BlockPositionProvider, blockPositions } from './block-position';
 import { fetchPage } from './fetch-page';
 import { renderPreviewBlocks, useBbuxPreview } from './preview/bbux-preview';
@@ -46,10 +47,15 @@ export function BbuxPage(props: BbuxPageProps) {
   // then the real value on the client.
   const preview = useSyncExternalStore(noSubscribe, isPreviewMode, () => false);
   const { fallback, defaultBlocks, registry } = props;
+  const entry = useEntry();
   const resolved = useMemo(
     () =>
-      fallback !== undefined ? fallback : defaultBlocks ? renderBlocks(defaultBlocks, registry) : null,
-    [fallback, defaultBlocks, registry],
+      fallback !== undefined
+        ? fallback
+        : defaultBlocks
+          ? renderBlocks(defaultBlocks, registry, entry)
+          : null,
+    [fallback, defaultBlocks, registry, entry],
   );
   return preview ? (
     <PreviewPage {...props} fallback={resolved} />
@@ -60,12 +66,14 @@ export function BbuxPage(props: BbuxPageProps) {
 
 function PreviewPage(props: BbuxPageProps) {
   const { path, registry, fallback, loading, previewColor, defaultBlocks } = props;
-  const { blocks } = useBbuxPreview(path, registry, { color: previewColor, defaultBlocks });
+  const entry = useEntry();
+  const { blocks } = useBbuxPreview(path, registry, { color: previewColor, defaultBlocks, entry });
   if (!blocks) return <>{loading ?? fallback}</>;
-  return <>{renderPreviewBlocks(blocks, registry)}</>;
+  return <>{renderPreviewBlocks(blocks, registry, entry)}</>;
 }
 
 function PublishedPage({ path, registry, fallback, loading, initialData, baseUrl }: BbuxPageProps) {
+  const entry = useEntry();
   const [state, setState] = useState<State>(() =>
     initialData ? { status: 'ready', path, page: initialData } : { status: 'loading', path },
   );
@@ -83,15 +91,20 @@ function PublishedPage({ path, registry, fallback, loading, initialData, baseUrl
 
   if (current.status === 'loading') return <>{loading ?? fallback}</>;
   if (!current.page) return <>{fallback}</>;
-  return <>{renderBlocks(current.page.blocks, registry)}</>;
+  return <>{renderBlocks(current.page.blocks, registry, entry)}</>;
 }
 
 /**
  * Render block instances through a registry (unknown and hidden ones skipped).
  * Each block gets its `useBlockPosition()` among the rendered blocks. Sites can
  * render their hardcoded fallback through this too, from a default block list.
+ * With an `entry`, props bound to it (`{ "$entry": … }`) take its values.
  */
-export function renderBlocks(blocks: readonly Block[], registry: BlockRegistry): ReactNode[] {
+export function renderBlocks(
+  blocks: readonly Block[],
+  registry: BlockRegistry,
+  entry: EntryContextValue | null = null,
+): ReactNode[] {
   const positions = blockPositions(blocks, registry);
   const out: ReactNode[] = [];
   blocks.forEach((block, i) => {
@@ -105,7 +118,7 @@ export function renderBlocks(blocks: readonly Block[], registry: BlockRegistry):
     const Component = def.component;
     out.push(
       <BlockPositionProvider key={block.id} value={position}>
-        <Component {...def.defaults} {...block.props} />
+        <Component {...resolveBindings({ ...def.defaults, ...block.props }, def.fields, entry)} />
       </BlockPositionProvider>,
     );
   });

@@ -7,14 +7,22 @@ import {
   type ErrorInfo,
   type ReactNode,
 } from 'react';
+import { resolveBindings, type EntryContextValue } from '../bindings';
 import { BlockPositionProvider, blockPositions } from '../block-position';
+import { entryPath, entryTitle } from '../collections';
 import type { BlockRegistry } from '../registry';
 import type { Block } from '../types';
 import {
   DEFAULT_PREVIEW_COLOR,
   DEFAULT_PREVIEW_FOREGROUND,
   blockElement, createOverlay, measureBlock } from './overlay';
-import { getSiteCatchAll, getSitePages, getSiteRegion, getSiteRegions } from '../site';
+import {
+  getSiteCatchAll,
+  getSiteCollections,
+  getSitePages,
+  getSiteRegion,
+  getSiteRegions,
+} from '../site';
 import { setRegionDrafts } from './region-store';
 import {
   PREVIEW_SOURCE,
@@ -59,7 +67,13 @@ export function useBbuxPreview(
     color,
     defaultBlocks,
     catchAll = false,
-  }: { color?: string; defaultBlocks?: readonly Block[]; catchAll?: boolean } = {},
+    entry = null,
+  }: {
+    color?: string;
+    defaultBlocks?: readonly Block[];
+    catchAll?: boolean;
+    entry?: EntryContextValue | null;
+  } = {},
 ): PreviewState {
   const [state, setState] = useState<PreviewState>({
     blocks: null,
@@ -77,6 +91,9 @@ export function useBbuxPreview(
   // Read at announce time, so an inline array doesn't re-announce every render.
   const defaultBlocksRef = useRef(defaultBlocks);
   defaultBlocksRef.current = defaultBlocks;
+  const entryRef = useRef(entry);
+  entryRef.current = entry;
+  const entryId = entry?.entry.id ?? null;
 
   // editor → preview, then announce ourselves.
   useEffect(() => {
@@ -123,12 +140,34 @@ export function useBbuxPreview(
         defaultBlocks: serializeBlocks(r.defaultBlocks),
       }));
     }
+    const collections = getSiteCollections();
+    if (collections.length > 0) {
+      ready.collections = collections.map((c) => ({
+        name: c.name,
+        label: c.label,
+        definitionKey: c.definitionKey,
+        list: c.list,
+        path: c.path,
+        param: c.param,
+        titleField: c.titleField,
+        linkable: c.linkable,
+      }));
+    }
+    if (entryRef.current) {
+      const { collection, entry: current } = entryRef.current;
+      ready.entry = {
+        collection: collection.name,
+        id: current.id,
+        title: entryTitle(collection, current),
+        path: entryPath(collection, current) ?? '',
+      };
+    }
     postToEditor(ready);
     return () => {
       window.removeEventListener('message', onMessage);
       setRegionDrafts(null);
     };
-  }, [path, registry, catchAll]);
+  }, [path, registry, catchAll, entryId]);
 
   // Clicks select a block (and never navigate); mouse moves report hover.
   useEffect(() => {
@@ -244,7 +283,11 @@ function scrollToBlock(id: string) {
 }
 
 /** Render the editor's blocks with ids for the overlays, placeholders and error boundaries. */
-export function renderPreviewBlocks(blocks: readonly Block[], registry: BlockRegistry): ReactNode[] {
+export function renderPreviewBlocks(
+  blocks: readonly Block[],
+  registry: BlockRegistry,
+  entry: EntryContextValue | null = null,
+): ReactNode[] {
   // Hidden blocks render as placeholders here but don't count as neighbours.
   const positions = blockPositions(blocks, registry);
   return blocks.map((block, i) => {
@@ -260,7 +303,7 @@ export function renderPreviewBlocks(blocks: readonly Block[], registry: BlockReg
       content = (
         <BlockBoundary id={block.id} label={label} block={block}>
           <BlockPositionProvider value={positions[i]!}>
-            <Block {...def.defaults} {...block.props} />
+            <Block {...resolveBindings({ ...def.defaults, ...block.props }, def.fields, entry)} />
           </BlockPositionProvider>
         </BlockBoundary>
       );

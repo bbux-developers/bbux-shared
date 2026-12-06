@@ -74,7 +74,13 @@ export const registry = createRegistry([
   drafted, published and discarded like a page. Render it outside `<BbuxPage>`
   (e.g. in the site's layout); give it a registry of its own so its blocks are
   not offered on pages.
-- `renderBlocks(blocks, registry)` — the same rendering, for previews/prerender
+- `configureSite({ collections: { projects: { label?, definitionKey, path:
+  '/projects/:slug', list?, titleField?, fields?, orderBy?, linkable? } } })` —
+  declares a collection route; see "Collections".
+- `<BbuxEntryPage collection value registry defaultBlocks notFound loading?
+  layout? />` — one entry's page from the collection's template; see
+  "Collections".
+- `renderBlocks(blocks, registry, entry?)` — the same rendering, for previews/prerender
   and the site's hardcoded fallback.
 - `useBlockPosition()`, `<BlockPositionProvider value>` and the `BlockPosition`
   / `BlockNeighbour` types — see "Block position".
@@ -83,6 +89,60 @@ export const registry = createRegistry([
   `PreviewTheme` / `SerializedBlockDefinition` types — see "Editor preview mode".
 - Types: `Block`, `PageData`, `RegionData`, `FieldDef` (and each field kind), `LinkValue`,
   `ImageValue`, `BlockDefinition`.
+
+## Collections
+
+A collection route is a page per entry of a bbux definition (e.g. every
+Project at `/projects/:slug`), with one editable **template page** for all of
+them (bbux cms-design/29):
+
+```tsx
+configureSite({
+  pages,
+  collections: {
+    projects: {
+      label: 'Projects',
+      definitionKey: 'project',
+      path: '/projects/:slug',
+      fields: 'hero { id } facts { title text }',
+      orderBy: { field: 'SORT_ORDER', direction: 'ASC' },
+    },
+  },
+});
+
+const template: Block[] = [
+  { id: 'intro', type: 'Banner', props: { title: bindEntry('title'), points: bindEntry('facts') } },
+  { id: 'image', type: 'FullImage', props: { image: bindEntry('hero') } },
+];
+
+function ProjectRoute() {
+  const { slug = '' } = useParams();
+  return (
+    <BbuxEntryPage collection="projects" value={slug} registry={registry}
+      defaultBlocks={template} notFound={<NotFound />} />
+  );
+}
+```
+
+- The entries are read keylessly (published only) from `POST /_bbux/graphql`
+  with operation name `bbuxCollection_<name>`: `<list>(definitionKey, limit:
+  500, orderBy?) { data { id <param> <titleField> <fields> } }`. `useCollection(name)`
+  → `{ entries, loading, collection }` shares one read per page load; a
+  prerender may inline the response as `<script type="application/json"
+  id="bbux-collection-<name>">` (`prerenderedCollectionId(name)`), which is
+  shown first and then refreshed.
+- `bindEntry(field)` (`{ $entry: field }`) binds a block prop to the entry's
+  field. It is coerced by the prop's kind: an `image` takes a media `{ id }` as
+  `{ src: '/_bbux/media/<id>', alt: <title> }`, a `list` maps its items, text
+  kinds become strings. Without an entry, or when the field is empty, the prop
+  falls back to the block's default. `useEntry()` gives a block the current
+  `{ collection, entry }` (e.g. for previous/next links).
+- `entryLink(collection, entry)` → `{ label, href, entry: { collection, id } }`;
+  `useLinkHref(link)` resolves such a link to the entry's current path, so a
+  renamed slug keeps working (falls back to `href`). The editor's link picker
+  stores these for `linkable` collections.
+- In preview, `ready` lists `collections` and, on an entry page, the `entry`
+  (`{ collection, id, title, path }`); `path` is then the template's pattern.
 
 ## Block position
 

@@ -40,11 +40,36 @@ export type PreviewMessage =
       catchAll?: true;
       /** The site's regions from `configureSite({ regions })` (absent when none). */
       regions?: PreviewRegion[];
+      /** The site's collections from `configureSite({ collections })` (absent when none). */
+      collections?: PreviewCollection[];
+      /** The entry this page shows (an entry page, `path` is then its
+       *  collection's pattern, e.g. `/projects/:slug`). */
+      entry?: PreviewEntry;
     }
   | { source: typeof PREVIEW_SOURCE; type: 'select'; id: string | null }
   | { source: typeof PREVIEW_SOURCE; type: 'escape' }
   | { source: typeof PREVIEW_SOURCE; type: 'hover'; id: string | null }
   | { source: typeof PREVIEW_SOURCE; type: 'error'; id: string; message: string };
+
+/** A collection as the editor receives it (its entries come from bbux). */
+export interface PreviewCollection {
+  name: string;
+  label: string;
+  definitionKey: string;
+  list: string;
+  path: string;
+  param: string;
+  titleField: string;
+  linkable: boolean;
+}
+
+/** The entry an entry page is showing. */
+export interface PreviewEntry {
+  collection: string;
+  id: string;
+  title: string;
+  path: string;
+}
 
 /** A site-wide region as the editor receives it. */
 export interface PreviewRegion {
