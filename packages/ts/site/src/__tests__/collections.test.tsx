@@ -2,13 +2,14 @@ import { act, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BbuxEntryPage } from '../bbux-entry-page';
 import { bindEntry, resolveBindings, useEntry } from '../bindings';
-import { resetCollections, useCollection, useLinkHref } from '../collection-store';
+import { resetCollections, useCollection, useCollectionSource, useLinkHref } from '../collection-store';
 import {
   collectionQuery,
   configureCollection,
   entriesFromResponse,
   entryLink,
   entryPath,
+  selectEntries,
   type ConfiguredSiteCollection,
 } from '../collections';
 import type { PreviewMessage } from '../preview/protocol';
@@ -114,6 +115,47 @@ describe('collections', () => {
     expect(warn).toHaveBeenCalled();
   });
 
+  it('infers the list page from the entry path, or takes it from the config', () => {
+    expect(configured().listPath).toBe('/projects');
+    const at = (c: object) => {
+      const r = configureCollection('projects', { ...projects, ...c });
+      return typeof r === 'string' ? r : r.listPath;
+    };
+    expect(at({ path: '/:slug' })).toBeNull();
+    expect(at({ path: '/work/:slug/photos' })).toBeNull();
+    expect(at({ path: '/work/case-studies/:slug' })).toBe('/work/case-studies');
+    expect(at({ listPath: '/our-work' })).toBe('/our-work');
+    expect(at({ listPath: '/projects/:slug' })).toEqual(expect.stringContaining('listPath'));
+  });
+
+  it('selects all, the first few, or the picked entries in their order', () => {
+    const entries = [{ id: '1' }, { id: '2' }, { id: '3' }];
+    const ids = (source: unknown) => selectEntries(entries, source).map((e) => e.id);
+    expect(ids({ mode: 'all' })).toEqual(['1', '2', '3']);
+    expect(ids({ mode: 'all', limit: 2 })).toEqual(['1', '2']);
+    expect(ids({ mode: 'all', limit: 0 })).toEqual(['1', '2', '3']);
+    expect(ids({ mode: 'pick', ids: ['3', 'gone', '1'] })).toEqual(['3', '1']);
+    expect(ids({ mode: 'pick' })).toEqual([]);
+    expect(ids([{ image: { src: '/a.jpg' }, link: { href: '/projects/2' } }])).toEqual(['1', '2', '3']);
+    expect(ids(undefined)).toEqual(['1', '2', '3']);
+  });
+
+  it('gives a block the entries its collection field selects', async () => {
+    respond({ data: { list: { data: rows } } });
+    function Titles({ source }: { source: unknown }) {
+      const { entries } = useCollectionSource('projects', source);
+      return <p>{entries.map((e) => e.title as string).join(', ')}</p>;
+    }
+    render(
+      <>
+        <Titles source={{ mode: 'pick', ids: ['12'] }} />
+        <Titles source={{ mode: 'all' }} />
+      </>,
+    );
+    expect(await screen.findByText('Kew Residence, Officer Rec')).toBeInTheDocument();
+    expect(screen.getByText('Officer Rec')).toBeInTheDocument();
+  });
+
   it('builds the query, entry paths and links', () => {
     const c = configured();
     expect(collectionQuery(c)).toBe(
@@ -148,6 +190,25 @@ describe('collections', () => {
     expect(resolveBindings(props, Banner.fields, null)).toEqual({ other: 'kept' });
     const plain = { title: 'x' };
     expect(resolveBindings(plain, Banner.fields, null)).toBe(plain);
+  });
+
+  it('binds a media list to a list of images, preferring the media alt text', () => {
+    const c = configured();
+    const fields = {
+      photos: { kind: 'list' as const, label: 'Photos', itemFields: { image: { kind: 'image' as const, label: 'Image' }, title: { kind: 'text' as const, label: 'Title' } } },
+      image: { kind: 'image' as const, label: 'Image' },
+    };
+    const entry = { ...rows[0]!, gallery: [{ id: '7', alt: 'Kew, front' }, { id: '8' }, '9'], hero: { id: '901', alt: 'Kew at dusk' } };
+    expect(
+      resolveBindings({ photos: bindEntry('gallery'), image: bindEntry('hero') }, fields, { collection: c, entry }),
+    ).toEqual({
+      photos: [
+        { image: { src: '/_bbux/media/7', alt: 'Kew, front' } },
+        { image: { src: '/_bbux/media/8', alt: 'Kew Residence' } },
+        { image: { src: '/_bbux/media/9', alt: 'Kew Residence' } },
+      ],
+      image: { src: '/_bbux/media/901', alt: 'Kew at dusk' },
+    });
   });
 
   it('reads the collection once with its operation name and shares it', async () => {
@@ -246,7 +307,7 @@ describe('collections', () => {
     expect(ready).toMatchObject({
       path: '/projects/:slug',
       collections: [
-        { name: 'projects', label: 'Projects', definitionKey: 'project', list: 'articles', path: '/projects/:slug', param: 'slug', titleField: 'title', linkable: true },
+        { name: 'projects', label: 'Projects', definitionKey: 'project', list: 'articles', path: '/projects/:slug', param: 'slug', titleField: 'title', linkable: true, listPath: '/projects' },
       ],
       entry: { collection: 'projects', id: '11', title: 'Kew Residence', path: '/projects/kew' },
     });

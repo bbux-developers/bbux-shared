@@ -49,6 +49,19 @@ function lookup(entry: Entry, path: string): unknown {
   return v;
 }
 
+function mediaAlt(value: unknown): string {
+  const a = (value as { alt?: unknown } | null)?.alt;
+  return typeof a === 'string' ? a.trim() : '';
+}
+
+function isMediaRef(item: unknown): boolean {
+  if (typeof item === 'string') return mediaSrc(item) !== null;
+  return (
+    mediaSrc(item) !== null &&
+    Object.keys(item as object).every((k) => ['id', 'alt', 'url', 'kind', 'title'].includes(k))
+  );
+}
+
 function coerce(value: unknown, field: FieldDef | undefined, alt: string): unknown {
   if (value === null || value === undefined) return undefined;
   switch (field?.kind) {
@@ -57,7 +70,7 @@ function coerce(value: unknown, field: FieldDef | undefined, alt: string): unkno
     case 'image': {
       if (value && typeof value === 'object' && typeof (value as { src?: unknown }).src === 'string') return value;
       const src = mediaSrc(value);
-      if (src) return { src, alt };
+      if (src) return { src, alt: mediaAlt(value) || alt };
       return typeof value === 'string' ? { src: value, alt } : undefined;
     }
     case 'number':
@@ -67,9 +80,11 @@ function coerce(value: unknown, field: FieldDef | undefined, alt: string): unkno
     case 'list': {
       if (!Array.isArray(value)) return [];
       const itemFields = field.itemFields as Record<string, FieldDef>;
+      const imageKey = Object.keys(itemFields).find((k) => itemFields[k]?.kind === 'image');
       return value
-        .filter((item) => item && typeof item === 'object')
+        .filter((item) => item && (typeof item === 'object' || typeof item === 'string'))
         .map((item) => {
+          if (imageKey && isMediaRef(item)) return { [imageKey]: coerce(item, itemFields[imageKey], alt) };
           const out: Record<string, unknown> = {};
           for (const [key, sub] of Object.entries(item as Record<string, unknown>)) {
             const v = coerce(sub, itemFields[key], alt);
@@ -87,8 +102,9 @@ function coerce(value: unknown, field: FieldDef | undefined, alt: string): unkno
 
 /**
  * Replace a block's `{ "$entry": … }` props with the entry's values, coerced
- * to each prop's field kind: media → `{ src: /_bbux/media/<id>, alt: title }`
- * for images, lists item by item. Without an entry (or an empty value) a bound
+ * to each prop's field kind: media → `{ src: /_bbux/media/<id>, alt }` for
+ * images (the media's alt text, else the entry's title), lists item by item;
+ * a list of media (a gallery) fills each item's image field. Without an entry (or an empty value) a bound
  * prop is dropped, so the block's default shows.
  */
 export function resolveBindings(

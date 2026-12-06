@@ -1,4 +1,4 @@
-import type { LinkValue } from './types';
+import type { CollectionSource, LinkValue } from './types';
 
 /** One content entry of a collection, as `/_bbux/graphql` returns it. */
 export type Entry = { id: string } & Record<string, unknown>;
@@ -17,6 +17,10 @@ export interface SiteCollection {
   list?: string;
   /** The entry page's route, e.g. `/projects/:slug`. */
   path: string;
+  /** The page that lists the entries; the editor's page switcher nests the
+   *  entries under it. Defaults to `path` without its trailing `:param`
+   *  segment (`/projects`). */
+  listPath?: string;
   /** The entry field the editor and links show; defaults to `title`. */
   titleField?: string;
   /** Extra GraphQL selection for each entry (`hero { id } facts { title text }`). */
@@ -28,8 +32,10 @@ export interface SiteCollection {
 }
 
 /** A collection as `getSiteCollections` returns it. */
-export interface ConfiguredSiteCollection extends Required<Omit<SiteCollection, 'orderBy' | 'fields'>> {
+export interface ConfiguredSiteCollection extends Required<Omit<SiteCollection, 'orderBy' | 'fields' | 'listPath'>> {
   name: string;
+  /** The list page's path, or null when the entry path has none (`/:slug`). */
+  listPath: string | null;
   /** The `:param` in `path` (`slug`). */
   param: string;
   fields: string;
@@ -47,7 +53,13 @@ const IDENT = /^[a-z][A-Za-z0-9]{0,63}$/;
 const ENUM = /^[A-Z][A-Z0-9_]{0,63}$/;
 const SEGMENT = /^([a-z0-9-]+|:[a-z][A-Za-z0-9]{0,39})$/;
 const SELECTION = /^[A-Za-z0-9_\s{}:]*$/;
+const LIST_PATH = /^\/([a-z0-9-]+(\/[a-z0-9-]+)*)?$/;
 const MAX_ENTRIES = 500;
+
+function inferredListPath(segments: string[]): string | null {
+  if (!segments[segments.length - 1]?.startsWith(':') || segments.length < 2) return null;
+  return `/${segments.slice(0, -1).join('/')}`;
+}
 
 function capitalise(name: string): string {
   return name.charAt(0).toUpperCase() + name.slice(1);
@@ -66,6 +78,8 @@ export function configureCollection(name: string, c: SiteCollection): Configured
   if (params.length !== 1) return `path "${c.path}" needs exactly one :param`;
   if (c.fields !== undefined && !SELECTION.test(c.fields)) return 'fields must be a plain GraphQL selection';
   if (c.orderBy && !ENUM.test(c.orderBy.field)) return `orderBy field "${c.orderBy.field}" is not an enum value`;
+  const listPath = c.listPath ?? inferredListPath(segments);
+  if (listPath !== null && !LIST_PATH.test(listPath)) return `listPath "${listPath}" is not a page path`;
   return {
     name,
     label: c.label ?? capitalise(name),
@@ -75,6 +89,7 @@ export function configureCollection(name: string, c: SiteCollection): Configured
     titleField,
     fields: c.fields ?? '',
     linkable: c.linkable !== false,
+    listPath,
     param: params[0]!.slice(1),
     ...(c.orderBy ? { orderBy: { field: c.orderBy.field, direction: c.orderBy.direction === 'DESC' ? 'DESC' : 'ASC' } } : {}),
   };
@@ -141,4 +156,33 @@ export function isEntryRef(v: unknown): v is EntryRef {
   if (!v || typeof v !== 'object') return false;
   const r = v as Record<string, unknown>;
   return typeof r.collection === 'string' && typeof r.id === 'string';
+}
+
+export function isCollectionSource(v: unknown): v is CollectionSource {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return false;
+  const s = v as Record<string, unknown>;
+  return (
+    (s.mode === 'all' || s.mode === 'pick') &&
+    (s.ids === undefined || (Array.isArray(s.ids) && s.ids.every((id) => typeof id === 'string'))) &&
+    (s.limit === undefined || typeof s.limit === 'number')
+  );
+}
+
+/**
+ * The entries a `collection` field's value shows: the picked ones in their
+ * order (skipping any no longer published), or every entry up to `limit`.
+ * Anything that isn't a `CollectionSource` (e.g. a value saved before the
+ * block had this field) shows every entry.
+ */
+export function selectEntries(entries: readonly Entry[], source: unknown): Entry[] {
+  if (!isCollectionSource(source)) return [...entries];
+  if (source.mode === 'pick') {
+    const byId = new Map(entries.map((e) => [e.id, e]));
+    return (source.ids ?? []).flatMap((id) => {
+      const e = byId.get(id);
+      return e ? [e] : [];
+    });
+  }
+  const limit = source.limit;
+  return typeof limit === 'number' && Number.isInteger(limit) && limit > 0 ? entries.slice(0, limit) : [...entries];
 }

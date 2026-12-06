@@ -133,16 +133,49 @@ function ProjectRoute() {
   shown first and then refreshed.
 - `bindEntry(field)` (`{ $entry: field }`) binds a block prop to the entry's
   field. It is coerced by the prop's kind: an `image` takes a media `{ id }` as
-  `{ src: '/_bbux/media/<id>', alt: <title> }`, a `list` maps its items, text
-  kinds become strings. Without an entry, or when the field is empty, the prop
+  `{ src: '/_bbux/media/<id>', alt }` (the media's alt text, else the entry's
+  title), a `list` maps its items (a list of media, like Article's `gallery`,
+  fills each item's `image` field), text kinds become strings. Without an entry, or when the field is empty, the prop
   falls back to the block's default. `useEntry()` gives a block the current
   `{ collection, entry }` (e.g. for previous/next links).
 - `entryLink(collection, entry)` → `{ label, href, entry: { collection, id } }`;
   `useLinkHref(link)` resolves such a link to the entry's current path, so a
   renamed slug keeps working (falls back to `href`). The editor's link picker
   stores these for `linkable` collections.
-- In preview, `ready` lists `collections` and, on an entry page, the `entry`
-  (`{ collection, id, title, path }`); `path` is then the template's pattern.
+- In preview, `ready` lists `collections` (with `listPath`) and, on an entry
+  page, the `entry` (`{ collection, id, title, path }`); `path` is then the
+  template's pattern.
+- `listPath` is the page that lists the entries (default: `path` without its
+  trailing `:param`, so `/projects`). The editor's page switcher shows the
+  template and the entries nested under that page.
+
+### Blocks that show a collection
+
+A block that lists entries (a grid, a slider) never takes hand-typed items: it
+has one `collection` field, whose value (`CollectionSource`) only says which
+published entries to show. The content always comes from bbux.
+
+```tsx
+function ProjectGrid({ projects }: { projects: CollectionSource }) {
+  const { entries, collection } = useCollectionSource('projects', projects);
+  return <Grid tiles={collection ? entries.map((e) => entryLink(collection, e)) : []} />;
+}
+
+defineBlock({
+  type: 'ProjectGrid',
+  label: 'Project grid',
+  fields: { projects: { kind: 'collection', label: 'Projects', collection: 'projects', maxLimit: 24 } },
+  defaults: { projects: { mode: 'all' } },
+  component: ProjectGrid,
+});
+```
+
+- `{ mode: 'all', limit? }` shows every published entry in the collection's
+  order (the first `limit`); `{ mode: 'pick', ids }` shows those entries in
+  that order, skipping any no longer published. `pick: false` on the field
+  hides the choice; `maxLimit` offers "Show at most".
+- Any other stored value (e.g. a list saved before the block had this field)
+  shows every entry. `selectEntries(entries, source)` is the pure version.
 
 ## Block position
 

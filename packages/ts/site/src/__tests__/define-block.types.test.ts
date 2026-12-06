@@ -1,7 +1,7 @@
 // Type-level tests: checked by `tsc` (make typecheck-ts), excluded from vitest.
 // Each @ts-expect-error must flag a real error or tsc fails.
 import { defineBlock } from '../registry';
-import type { ImageValue, LinkValue } from '../types';
+import type { CollectionSource, ImageValue, LinkValue } from '../types';
 
 type Props = {
   heading: string;
@@ -54,6 +54,25 @@ defineBlock({
   },
   defaults: { tone: 'a' as 'a' | 'b', phone: '', email: '' },
   component: (_: { tone: 'a' | 'b'; phone: string; email: string }) => null,
+});
+
+defineBlock({
+  type: 'Grid',
+  label: 'Grid',
+  fields: { projects: { kind: 'collection', label: 'Projects', collection: 'projects', maxLimit: 12 } },
+  defaults: { projects: { mode: 'all' } },
+  component: (_: { projects: CollectionSource }) => null,
+});
+
+defineBlock({
+  type: 'HandTyped',
+  label: 'HandTyped',
+  fields: {
+    // @ts-expect-error a collection prop can't be a hand-entered list
+    projects: { kind: 'list', label: 'Projects', itemFields: {} },
+  },
+  defaults: { projects: { mode: 'all' } },
+  component: (_: { projects: CollectionSource }) => null,
 });
 
 defineBlock({

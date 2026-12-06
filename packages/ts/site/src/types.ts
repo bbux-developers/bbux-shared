@@ -50,6 +50,18 @@ export interface ImageValue {
   alt: string;
 }
 
+/** Value of a `collection` field: which published entries of the field's
+ *  collection a block shows (bbux cms-design/29). Never the entries' content:
+ *  that always comes from bbux. */
+export interface CollectionSource {
+  /** `all`: every published entry, in the collection's order. `pick`: the
+   *  entries in `ids`, in that order. */
+  mode: 'all' | 'pick';
+  ids?: string[];
+  /** With `all`: show at most this many (absent shows every entry). */
+  limit?: number;
+}
+
 // ── Field definitions (the editor's properties panel is generated from these) ──
 
 interface FieldBase {
@@ -108,6 +120,18 @@ export interface EmailField extends FieldBase {
   kind: 'email';
 }
 
+/** A block's entries from a collection (`configureSite({ collections })`),
+ *  chosen by the editor as "all" or "these", never typed in by hand. */
+export interface CollectionField extends FieldBase {
+  kind: 'collection';
+  /** The collection's name in `configureSite({ collections })`. */
+  collection: string;
+  /** Let editors choose which entries to show (default true). */
+  pick?: boolean;
+  /** Offer "Show at most" up to this many (absent: no limit option). */
+  maxLimit?: number;
+}
+
 /** A list of items, each edited with `itemFields` (like a bbux repeater, doc 18). */
 export interface ListField<Item = any> extends FieldBase {
   kind: 'list';
@@ -129,7 +153,8 @@ export type FieldDef =
   | NumberField
   | ListField
   | PhoneField
-  | EmailField;
+  | EmailField
+  | CollectionField;
 
 export type FieldKind = FieldDef['kind'];
 
@@ -138,7 +163,8 @@ type IsAny<T> = 0 extends 1 & T ? true : false;
 /**
  * The field kinds that can edit a prop of type `V`: strings take text-like
  * kinds, numbers `number`, booleans `toggle`, `LinkValue` `link`, `ImageValue`
- * `image`, arrays `list` (with item fields for the element type).
+ * `image`, `CollectionSource` `collection`, arrays `list` (with item fields
+ * for the element type).
  */
 export type FieldFor<V> =
   IsAny<V> extends true
@@ -157,7 +183,9 @@ export type FieldFor<V> =
                 ? LinkField
                 : [NonNullable<V>] extends [ImageValue]
                   ? ImageField
-                  : never;
+                  : [NonNullable<V>] extends [CollectionSource]
+                    ? CollectionField
+                    : never;
 
 /** One field definition per prop of `P` (every prop is editable). */
 export type FieldsFor<P> =

@@ -4,6 +4,7 @@ import {
   collectionQuery,
   entriesFromResponse,
   entryPath,
+  selectEntries,
   type ConfiguredSiteCollection,
   type Entry,
 } from './collections';
@@ -128,6 +129,20 @@ export function useCollection(name: string, { baseUrl }: { baseUrl?: string } = 
   useEffect(() => load(name, baseUrl), [name, baseUrl]);
   const collection = getSiteCollection(name);
   return { entries: entries ?? [], loading: entries === null && collection !== null, collection };
+}
+
+/**
+ * The entries a block's `collection` field shows (`selectEntries` over
+ * `useCollection(name)`): every published entry, the picked ones, or the
+ * first `limit`.
+ */
+export function useCollectionSource(
+  name: string,
+  source: unknown,
+  options: { baseUrl?: string } = {},
+): CollectionState {
+  const state = useCollection(name, options);
+  return { ...state, entries: selectEntries(state.entries, source) };
 }
 
 /** A link's href: the linked entry's current path when it links to one, else `href`. */

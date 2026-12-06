@@ -61,6 +61,8 @@ export interface PreviewCollection {
   param: string;
   titleField: string;
   linkable: boolean;
+  /** The page listing the entries (absent when the collection has none). */
+  listPath?: string;
 }
 
 /** The entry an entry page is showing. */

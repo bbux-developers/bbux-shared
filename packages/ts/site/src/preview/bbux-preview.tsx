@@ -151,6 +151,7 @@ export function useBbuxPreview(
         param: c.param,
         titleField: c.titleField,
         linkable: c.linkable,
+        ...(c.listPath ? { listPath: c.listPath } : {}),
       }));
     }
     if (entryRef.current) {
