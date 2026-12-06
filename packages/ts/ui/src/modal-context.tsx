@@ -80,7 +80,7 @@ const ENTER_SHIFT_PX = 64;
 const ENTER_SCALE = 1.04;
 const EXIT_MS = 240;
 
-// Panel/overlay transition timing. Injected once at runtime (below) rather than
+// Panel/overlay transition timing and the overlay backdrop (dim + blur). Injected once at runtime (below) rather than
 // shipped as a CSS file, so consumers need NO `import '.../modal.css'` for the
 // modal to animate — the package is self-contained. `!important` re-asserts the
 // transition over any global "disable all transitions" reset the host app has
@@ -88,7 +88,7 @@ const EXIT_MS = 240;
 const MODAL_STYLE_ID = 'bbux-ui-modal-styles';
 const MODAL_CSS = `
 .bbux__modal-panel{transition-property:transform,opacity!important;transition-duration:220ms!important;transition-timing-function:cubic-bezier(0.32,0.72,0,1)!important;}
-.bbux__modal-overlay{transition-property:opacity!important;transition-duration:220ms!important;transition-timing-function:cubic-bezier(0.32,0.72,0,1)!important;}
+.bbux__modal-overlay{background-color:rgb(0 0 0/0.3);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);transition-property:opacity!important;transition-duration:220ms!important;transition-timing-function:cubic-bezier(0.32,0.72,0,1)!important;}
 `;
 
 // Inject the modal stylesheet into <head> exactly once, the first time a
@@ -233,7 +233,7 @@ export function ModalProvider({ children }: { children: ReactNode }) {
               type="button"
               aria-hidden
               tabIndex={-1}
-              className="bbux__modal-overlay absolute inset-0 cursor-default bg-black/30 backdrop-blur-sm"
+              className="bbux__modal-overlay absolute inset-0 cursor-default"
               style={{ opacity: live.length > 0 ? 1 : 0 }}
               onClick={() => {
                 if (overlayTop && overlayTop.opts.dismissable !== false) closeModal(overlayTop.id);
