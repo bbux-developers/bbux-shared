@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"html"
 	"log/slog"
 	"net/http"
 	"time"
@@ -20,6 +19,7 @@ type ResendEmailSender struct {
 	apiKey  string
 	from    string // verified sender, e.g. "bbux <login@bbux.dev>"
 	appName string // used in the subject/body ("Sign in to <appName>")
+	brand   Brand
 	client  *http.Client
 }
 
@@ -36,6 +36,7 @@ func NewResendEmailSender(apiKey, from, appName string) *ResendEmailSender {
 		apiKey:  apiKey,
 		from:    from,
 		appName: appName,
+		brand:   Brand{Name: appName},
 		client:  &http.Client{Timeout: 10 * time.Second},
 	}
 }
@@ -50,18 +51,21 @@ type resendRequest struct {
 
 // SendMagicLink emails the clickable link (and the fallback code) to the user.
 func (s *ResendEmailSender) SendMagicLink(ctx context.Context, to, link, code string) error {
-	subject := "Your " + s.appName + " sign-in link"
-	text := fmt.Sprintf("Sign in to %s:\n\n%s\n\nOr enter this code: %s\n\nThis link expires shortly. If you didn't request it, ignore this email.", s.appName, link, code)
-	htmlBody := fmt.Sprintf(
-		`<div style="font-family:system-ui,sans-serif;max-width:480px;margin:0 auto">`+
-			`<h2 style="color:#111">Sign in to %s</h2>`+
-			`<p><a href="%s" style="display:inline-block;background:#ef4444;color:#fff;padding:10px 18px;border-radius:8px;text-decoration:none">Sign in</a></p>`+
-			`<p style="color:#555">Or enter this code: <strong>%s</strong></p>`+
-			`<p style="color:#999;font-size:12px">This link expires shortly. If you didn't request it, you can ignore this email.</p>`+
-			`</div>`,
-		html.EscapeString(s.appName), html.EscapeString(link), html.EscapeString(code))
+	return s.Send(ctx, to, SignInEmail(s.brand, link, code))
+}
 
-	body, err := json.Marshal(resendRequest{From: s.from, To: []string{to}, Subject: subject, HTML: htmlBody, Text: text})
+// WithBrand sets the name, accent colour and site link the emails carry.
+func (s *ResendEmailSender) WithBrand(b Brand) *ResendEmailSender {
+	if b.Name == "" {
+		b.Name = s.appName
+	}
+	s.brand = b
+	return s
+}
+
+// Send delivers one rendered email through Resend.
+func (s *ResendEmailSender) Send(ctx context.Context, to string, e Email) error {
+	body, err := json.Marshal(resendRequest{From: s.from, To: []string{to}, Subject: e.Subject, HTML: e.HTML, Text: e.Text})
 	if err != nil {
 		return err
 	}
@@ -86,6 +90,6 @@ func (s *ResendEmailSender) SendMagicLink(ctx context.Context, to, link, code st
 		slog.Error("resend send rejected", "to", to, "status", resp.StatusCode, "body", buf.String())
 		return fmt.Errorf("resend send: status %d: %s", resp.StatusCode, buf.String())
 	}
-	slog.Info("magic-link email sent via Resend", "to", to)
+	slog.Info("email sent via Resend", "to", to, "subject", e.Subject)
 	return nil
 }

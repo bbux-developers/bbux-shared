@@ -79,3 +79,50 @@ func TestGenericAPIError_HidesDetail(t *testing.T) {
 		t.Fatalf("body leaks the error detail: %s", body)
 	}
 }
+
+func TestSignInEmail(t *testing.T) {
+	e := SignInEmail(Brand{Name: "bbux", Color: "#123456", SiteURL: "https://app.bbux.dev"}, "https://app/verify?x=1#abc", "481516")
+	if e.Subject != "Your bbux sign-in link" {
+		t.Fatalf("subject = %q", e.Subject)
+	}
+	for _, want := range []string{"Sign in to bbux", `href="https://app/verify?x=1#abc"`, "481516", "background:#123456", "app.bbux.dev"} {
+		if !strings.Contains(e.HTML, want) {
+			t.Errorf("html missing %q", want)
+		}
+	}
+	for _, want := range []string{"https://app/verify?x=1#abc", "481516"} {
+		if !strings.Contains(e.Text, want) {
+			t.Errorf("text missing %q", want)
+		}
+	}
+}
+
+func TestWelcomeEmail(t *testing.T) {
+	e := WelcomeEmail(Brand{}, Welcome{Name: "Sam", Account: "Acme <Co>", InvitedBy: "Pat", Link: "https://app/verify#l", SignInURL: "https://app.bbux.dev"})
+	if e.Subject != "Welcome to Acme <Co> on bbux" {
+		t.Fatalf("subject = %q", e.Subject)
+	}
+	for _, want := range []string{"Welcome to bbux", "Hi Sam,", "Pat added you to Acme &lt;Co&gt; on bbux.", "Sign in to bbux", `href="https://app/verify#l"`, "sign in at https://app.bbux.dev"} {
+		if !strings.Contains(e.HTML, want) {
+			t.Errorf("html missing %q", want)
+		}
+	}
+	if strings.Contains(e.HTML, "Or enter this code") {
+		t.Error("welcome email carries no code")
+	}
+	if strings.Contains(e.HTML, "<Co>") {
+		t.Error("account name is not escaped")
+	}
+}
+
+func TestWelcomeEmailWithoutInviter(t *testing.T) {
+	e := WelcomeEmail(Brand{Name: "bbux"}, Welcome{Link: "https://l"})
+	if !strings.Contains(e.Text, "Hi,\n\nYou've been added to bbux.") {
+		t.Fatalf("text = %q", e.Text)
+	}
+}
+
+func TestSendersAreMailers(t *testing.T) {
+	var _ Mailer = (*ResendEmailSender)(nil)
+	var _ Mailer = LogEmailSender{}
+}
