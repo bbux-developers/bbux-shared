@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { collectionBinding, roleField, type Entry } from './collections';
+import { isPreviewMode } from './preview/protocol';
 import type { CollectionBinding } from './types';
 
 /**
@@ -13,6 +14,12 @@ export interface CollectionRoute {
   /** The `:param` (`slug`); filled from the entry field it maps to (`fields.slug`, else `slug`). */
   param: string;
   binding: CollectionBinding;
+}
+
+/** `/about/` → `/about`; empty → `/`. */
+export function catchAllPath(path: string): string {
+  const trimmed = path.replace(/\/+$/, '');
+  return trimmed === '' ? '/' : trimmed;
 }
 
 const SEGMENT = /^([a-z0-9-]+|:[a-z][A-Za-z0-9]{0,39})$/;
@@ -86,25 +93,41 @@ export function routesFromPages(body: unknown): CollectionRoute[] | null {
   });
 }
 
+/** The paths a `/_bbux/pages` response body marks hidden on the live site; `[]` when it has none. */
+export function hiddenFromPages(body: unknown): string[] {
+  const hidden = (body as { hidden?: unknown } | null)?.hidden;
+  if (!Array.isArray(hidden)) return [];
+  return hidden.flatMap((p) => (typeof p === 'string' && p.startsWith('/') ? [catchAllPath(p)] : []));
+}
+
+interface PublishedPages {
+  routes: CollectionRoute[];
+  hidden: string[];
+}
+
+function publishedFromPages(body: unknown): PublishedPages | null {
+  const routes = routesFromPages(body);
+  return routes ? { routes, hidden: hiddenFromPages(body) } : null;
+}
+
 /** The id of the `<script type="application/json">` a prerender inlines `/_bbux/pages` in. */
 export const PRERENDERED_PAGES_ID = 'bbux-pages';
 
-function prerendered(): CollectionRoute[] | null {
+function prerendered(): PublishedPages | null {
   if (typeof document === 'undefined') return null;
   const el = document.getElementById(PRERENDERED_PAGES_ID);
   if (!el) return null;
   try {
-    return routesFromPages(JSON.parse(el.textContent ?? ''));
+    return publishedFromPages(JSON.parse(el.textContent ?? ''));
   } catch {
     return null;
   }
 }
 
-/** Read the site's published collection routes (`GET {baseUrl}/_bbux/pages`); null when the read fails. */
-export async function fetchCollectionRoutes({
+async function fetchPublishedPages({
   baseUrl,
   signal,
-}: { baseUrl?: string; signal?: AbortSignal } = {}): Promise<CollectionRoute[] | null> {
+}: { baseUrl?: string; signal?: AbortSignal } = {}): Promise<PublishedPages | null> {
   const url = `${baseUrl ?? ''}/_bbux/pages`;
   try {
     const res = await fetch(url, { signal, headers: { Accept: 'application/json' } });
@@ -112,21 +135,29 @@ export async function fetchCollectionRoutes({
       console.warn(`@bbux/site: GET ${url} failed with ${res.status}`);
       return null;
     }
-    const routes = routesFromPages(await res.json());
-    if (!routes) console.warn(`@bbux/site: GET ${url} returned an unexpected shape`);
-    return routes;
+    const pages = publishedFromPages(await res.json());
+    if (!pages) console.warn(`@bbux/site: GET ${url} returned an unexpected shape`);
+    return pages;
   } catch (err) {
     if (!signal?.aborted) console.warn(`@bbux/site: GET ${url} failed`, err);
     return null;
   }
 }
 
+/** Read the site's published collection routes (`GET {baseUrl}/_bbux/pages`); null when the read fails. */
+export async function fetchCollectionRoutes(
+  options: { baseUrl?: string; signal?: AbortSignal } = {},
+): Promise<CollectionRoute[] | null> {
+  return (await fetchPublishedPages(options))?.routes ?? null;
+}
+
 interface Store {
-  published: CollectionRoute[] | null;
+  published: PublishedPages | null;
   drafts: Readonly<Record<string, unknown>> | null;
   status: 'idle' | 'loading' | 'done';
   snapshot: RoutesState;
   listeners: Set<() => void>;
+  subscribe: (listener: () => void) => () => void;
 }
 
 export interface RoutesState {
@@ -137,8 +168,8 @@ export interface RoutesState {
 
 let store: Store | null = null;
 
-function combine(published: CollectionRoute[] | null, drafts: Readonly<Record<string, unknown>> | null): RoutesState {
-  const routes = (published ?? []).filter((r) => !drafts || !(r.path in drafts));
+function combine(published: PublishedPages | null, drafts: Readonly<Record<string, unknown>> | null): RoutesState {
+  const routes = (published?.routes ?? []).filter((r) => !drafts || !(r.path in drafts));
   for (const [path, binding] of Object.entries(drafts ?? {})) {
     const route = collectionRoute(path, binding);
     if (route) routes.push(route);
@@ -149,7 +180,18 @@ function combine(published: CollectionRoute[] | null, drafts: Readonly<Record<st
 function current(): Store {
   if (!store) {
     const published = prerendered();
-    store = { published, drafts: null, status: 'idle', snapshot: combine(published, null), listeners: new Set() };
+    const listeners = new Set<() => void>();
+    store = {
+      published,
+      drafts: null,
+      status: 'idle',
+      snapshot: combine(published, null),
+      listeners,
+      subscribe: (listener) => {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      },
+    };
   }
   return store;
 }
@@ -163,9 +205,9 @@ function load(baseUrl?: string): void {
   const s = current();
   if (s.status !== 'idle') return;
   s.status = 'loading';
-  fetchCollectionRoutes({ baseUrl }).then((routes) => {
+  fetchPublishedPages({ baseUrl }).then((pages) => {
     s.status = 'done';
-    s.published = routes ?? s.published ?? [];
+    s.published = pages ?? s.published ?? { routes: [], hidden: [] };
     changed(s);
   });
 }
@@ -183,16 +225,22 @@ export function setDraftCollectionRoutes(drafts: Readonly<Record<string, unknown
  */
 export function useCollectionRoutes({ baseUrl }: { baseUrl?: string } = {}): RoutesState {
   const s = current();
-  const state = useSyncExternalStore(
-    (cb) => {
-      s.listeners.add(cb);
-      return () => s.listeners.delete(cb);
-    },
-    () => s.snapshot,
-    () => s.snapshot,
-  );
+  const state = useSyncExternalStore(s.subscribe, () => s.snapshot, () => s.snapshot);
   useEffect(() => load(baseUrl), [baseUrl]);
   return state;
+}
+
+/**
+ * Whether bbux hides the code page at `path` on the live site (trailing slash
+ * ignored). False before the published list is known and always in preview.
+ */
+export function useHiddenPath(path: string, { baseUrl }: { baseUrl?: string } = {}): boolean {
+  const s = current();
+  const normalized = catchAllPath(path);
+  const isHidden = () => !!s.published?.hidden.includes(normalized);
+  const hidden = useSyncExternalStore(s.subscribe, isHidden, isHidden);
+  useEffect(() => load(baseUrl), [baseUrl]);
+  return hidden && !isPreviewMode();
 }
 
 /** Tests only: forget the loaded routes. */

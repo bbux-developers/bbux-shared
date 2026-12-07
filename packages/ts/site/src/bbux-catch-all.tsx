@@ -7,7 +7,9 @@ import { fetchPage } from './fetch-page';
 import { renderPreviewBlocks, useBbuxPreview } from './preview/bbux-preview';
 import { isPreviewMode } from './preview/protocol';
 import type { BlockRegistry } from './registry';
-import { matchCollectionRoute, useCollectionRoutes, type CollectionRoute } from './routes';
+import { catchAllPath, matchCollectionRoute, useCollectionRoutes, type CollectionRoute } from './routes';
+
+export { catchAllPath };
 import type { ImageValue, PageData } from './types';
 
 /** The page a catch-all is showing (no blocks: those are `content`). */
@@ -50,11 +52,6 @@ type State =
 const noSubscribe = () => () => {};
 const DESCRIPTION_LENGTH = 160;
 
-/** `/about/` → `/about`; empty → `/`. */
-export function catchAllPath(path: string): string {
-  const trimmed = path.replace(/\/+$/, '');
-  return trimmed === '' ? '/' : trimmed;
-}
 
 function plainText(text: string): string {
   const flat = text
