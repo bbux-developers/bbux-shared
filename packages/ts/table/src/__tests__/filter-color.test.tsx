@@ -88,6 +88,8 @@ describe('datumColorForSliceValue — chart fill mapping', () => {
     expect(datumColorForSliceValue('success')).toBe('var(--success)');
     expect(datumColorForSliceValue('warning')).toBe('var(--warning)');
     expect(datumColorForSliceValue('danger')).toBe('var(--danger)');
+    expect(datumColorForSliceValue('primary')).toBe('var(--primary)');
+    expect(datumColorForSliceValue('purple')).toBe('var(--purple)');
   });
 
   it('leaves the fill undefined for an uncoloured value', () => {

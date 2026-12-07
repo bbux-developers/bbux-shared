@@ -137,10 +137,9 @@ export function resolveIcon(name: string | undefined): LucideIcon {
 // headers). Unknown / empty tokens fall back to neutral so a missing
 // color field doesn't break the UI.
 //
-// The `primary` token is intentionally NOT in this map — within an
-// entity each ref/enum/bool column gets a unique decorative colour so
-// adjacent columns are visually distinct. Brand `text-primary` is
-// reserved for action emphasis (links, the active row dot, etc.).
+// Column icons take a decorative colour so adjacent columns stay distinct;
+// `primary` is for a single enum value that should read as the brand colour
+// (its option dot and its chart bar), never for a whole column.
 const FILTER_COLORS: Record<string, string> = {
   // Semantic — keep these coupled to meaning.
   info: 'text-info',
@@ -148,6 +147,7 @@ const FILTER_COLORS: Record<string, string> = {
   warning: 'text-warning',
   danger: 'text-danger',
   neutral: 'text-text-muted',
+  primary: 'text-primary',
   // Decorative — for ref/enum/bool icon variety. Tokens defined in
   // index.css :root and .dark with light/dark-tuned values.
   purple: 'text-purple',
