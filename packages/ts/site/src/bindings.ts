@@ -48,7 +48,7 @@ export function useEntry(): EntryContextValue | null {
 function lookup(binding: CollectionBinding, entry: Entry, path: string): unknown {
   const [head, ...rest] = path.split('.');
   let v: unknown = entry;
-  for (const key of [roleField(binding, head!), ...rest]) {
+  for (const key of [roleField(binding, head!) ?? head!, ...rest]) {
     if (!v || typeof v !== 'object') return undefined;
     v = (v as Record<string, unknown>)[key];
   }

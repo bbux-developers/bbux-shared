@@ -58,7 +58,8 @@ export function routeForDefinition(routes: readonly CollectionRoute[], definitio
 }
 
 function paramValue(route: CollectionRoute, entry: Entry): string | null {
-  const v = entry[roleField(route.binding, route.param)];
+  const field = roleField(route.binding, route.param);
+  const v = field === undefined ? undefined : entry[field];
   if (typeof v === 'number' && Number.isInteger(v) && v >= 0) return String(v);
   return typeof v === 'string' && VALUE.test(v) ? v : null;
 }

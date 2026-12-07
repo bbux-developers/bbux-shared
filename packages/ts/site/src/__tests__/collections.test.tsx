@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BbuxCatchAll } from '../bbux-catch-all';
 import { BbuxEntryPage } from '../bbux-entry-page';
 import { bindEntry, resolveBindings, useEntry } from '../bindings';
-import { collectionBinding, entriesFromResponse, entriesQuery, selectEntries } from '../collections';
+import { collectionBinding, entriesFromResponse, entriesQuery, entryImage, entryTitle, selectEntries } from '../collections';
 import { prerenderedEntriesId, resetEntries, useCollectionItems, useEntries, useLinkHref } from '../entries-store';
 import type { PreviewMessage } from '../preview/protocol';
 import { createRegistry, defineBlock } from '../registry';
@@ -15,14 +15,14 @@ import {
   routesFromPages,
   type CollectionRoute,
 } from '../routes';
-import type { CollectionSource, ImageValue, LinkValue } from '../types';
+import type { CollectionBinding, CollectionSource, ImageValue, LinkValue } from '../types';
 
 const CASE_STUDY = '700';
 const SERVICE = '800';
 
 const caseStudies = {
   definition: CASE_STUDY,
-  fields: { title: 'headline', slug: 'handle', image: 'poster', gallery: 'shots', body: 'summary' },
+  fields: { title: 'headline', slug: 'handle', handle: 'handle', image: 'poster', gallery: 'shots', body: 'summary' },
   orderBy: { field: 'rank', direction: 'ASC' as const },
 };
 
@@ -39,13 +39,15 @@ const rows = [
   { id: '12', handle: 'officer', headline: 'Officer Rec', poster: null, shots: [], summary: '', steps: [] },
 ];
 
+const serviceBinding = { definition: SERVICE, fields: { title: 'title', slug: 'slug', image: 'image' } };
+
 const services = [{ id: '21', slug: 'design', title: 'Design', image: { id: '5' } }];
 
 const pages = {
   pages: [
     { path: '/', title: 'Home' },
     { path: '/work/:handle', title: 'Case study', collection: caseStudies },
-    { path: '/services/:slug', title: 'Service', collection: { definition: SERVICE } },
+    { path: '/services/:slug', title: 'Service', collection: serviceBinding },
     { path: '/broken/:x', title: 'Broken', collection: { definition: 'nope' } },
   ],
 };
@@ -141,6 +143,15 @@ describe('collections', () => {
     window.history.replaceState({}, '', '/');
   });
 
+  it('reads only mapped fields, never a field named like the role', () => {
+    const entry = { id: '1', title: 'Same name', slug: 'same', image: { id: '5' } };
+    const unmapped: CollectionBinding = { definition: '1' };
+    expect(entryTitle(unmapped, entry)).toBe('');
+    expect(entryImage(unmapped, entry)).toBeNull();
+    expect(entryPath(route('/x/:slug', unmapped), entry)).toBeNull();
+    expect(entryTitle({ fields: { title: 'slug' } }, entry)).toBe('same');
+  });
+
   it('validates bindings and template routes', () => {
     expect(collectionBinding(caseStudies)).toEqual(caseStudies);
     expect(collectionBinding({ definition: 'abc' })).toBeNull();
@@ -187,7 +198,7 @@ describe('collections', () => {
           <Grid.component items={{ ...caseStudies, mode: 'all' }} />
         </div>
         <div data-testid="services">
-          <Grid.component items={{ definition: SERVICE, mode: 'all' }} />
+          <Grid.component items={{ ...serviceBinding, mode: 'all' }} />
         </div>
         <div data-testid="unbound">
           <Grid.component items={{ mode: 'all' }} />

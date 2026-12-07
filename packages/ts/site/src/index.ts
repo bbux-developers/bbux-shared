@@ -23,7 +23,6 @@ export {
   type EntryContextValue,
 } from './bindings';
 export {
-  COLLECTION_ROLES,
   collectionBinding,
   entriesFromResponse,
   entriesQuery,

@@ -10,8 +10,6 @@ import type {
 /** One published entry of a bbux definition, as `/_bbux/entries` returns it. */
 export type Entry = { id: string } & Record<string, unknown>;
 
-export const COLLECTION_ROLES: readonly CollectionRole[] = ['title', 'slug', 'image', 'gallery', 'body'];
-
 const ID = /^[0-9]{1,20}$/;
 const PROP = /^[a-z][A-Za-z0-9]{0,63}$/;
 const MAX_FIELDS = 32;
@@ -42,14 +40,15 @@ export function collectionBinding(v: unknown): CollectionBinding | null {
   };
 }
 
-/** The definition property a role (or route param) reads: its mapping, else the role's own name. */
-export function roleField(binding: Pick<CollectionBinding, 'fields'>, role: string): string {
-  return binding.fields?.[role] ?? role;
+/** The definition property a role (or route param) reads, as the binding maps it; undefined when unmapped. */
+export function roleField(binding: Pick<CollectionBinding, 'fields'>, role: string): string | undefined {
+  return binding.fields?.[role];
 }
 
 /** The entry's value for a role. */
 export function entryValue(binding: Pick<CollectionBinding, 'fields'>, entry: Entry, role: string): unknown {
-  return entry[roleField(binding, role)];
+  const field = roleField(binding, role);
+  return field === undefined ? undefined : entry[field];
 }
 
 /** The entry's title, as links and the editor show it. */

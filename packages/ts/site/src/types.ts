@@ -53,8 +53,8 @@ export interface EntryRef {
   id: string;
 }
 
-/** The roles a collection block reads from an entry; each maps to one of the
- *  definition's fields (by default the field of the same name). */
+/** The roles a collection block reads from an entry; the binding maps each
+ *  to one of the definition's fields (an unmapped role reads nothing). */
 export type CollectionRole = 'title' | 'slug' | 'image' | 'gallery' | 'body';
 
 export interface CollectionOrder {
@@ -71,8 +71,9 @@ export interface CollectionOrder {
 export interface CollectionBinding {
   /** The definition's id in bbux. */
   definition: string;
-  /** Role (or route `:param`) → the definition's property name, where it
-   *  differs from the role's own name (`{ image: 'hero' }`). */
+  /** Role (or route `:param`) → the definition's property name. Every role
+   *  the site reads is mapped explicitly; nothing falls back to a field of
+   *  the same name. */
   fields?: Partial<Record<CollectionRole, string>> & Record<string, string>;
   orderBy?: CollectionOrder;
 }
@@ -161,6 +162,9 @@ export interface CollectionField extends FieldBase {
   /** Roles every entry must be able to fill; the editor greys out
    *  definitions without a field for each. */
   requires?: CollectionRole[];
+  /** Further roles the block shows when the definition has a field for them
+   *  (the editor offers a mapping row for each). */
+  uses?: CollectionRole[];
   /** Let editors choose which entries to show (default true). */
   pick?: boolean;
   /** Offer "Show at most" up to this many (absent: no limit option). */
