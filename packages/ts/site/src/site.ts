@@ -4,11 +4,6 @@
 // the preview's `ready`.
 
 /** One page of the site, as the editor's page switcher lists it. */
-import {
-  configureCollection,
-  type ConfiguredSiteCollection,
-  type SiteCollection,
-} from './collections';
 import type { BlockRegistry } from './registry';
 import type { Block } from './types';
 
@@ -47,15 +42,11 @@ export interface SiteConfig {
   /** Site-wide regions by name (`header`, `footer`): lowercase letters,
    *  digits and dashes, starting with a letter. */
   regions?: Readonly<Record<string, SiteRegion>>;
-  /** Collections by name (`projects`): a bbux definition's entries, each with
-   *  a page at the collection's `path` (render it with `<BbuxEntryPage>`). */
-  collections?: Readonly<Record<string, SiteCollection>>;
 }
 
 let sitePages: SitePage[] | null = null;
 let siteCatchAll = false;
 let siteRegions: ConfiguredSiteRegion[] = [];
-let siteCollections: ConfiguredSiteCollection[] = [];
 
 function regionLabel(name: string): string {
   return name.charAt(0).toUpperCase() + name.slice(1).replace(/-/g, ' ');
@@ -75,24 +66,6 @@ export function configureSite(config: SiteConfig): void {
     }
     return [{ ...region, name, label: region.label ?? regionLabel(name) }];
   });
-  siteCollections = Object.entries(config.collections ?? {}).flatMap(([name, c]) => {
-    const configured = configureCollection(name, c);
-    if (typeof configured === 'string') {
-      console.warn(`@bbux/site: collection "${name}" ignored: ${configured}`);
-      return [];
-    }
-    return [configured];
-  });
-}
-
-/** The collections given to `configureSite`, in declaration order. */
-export function getSiteCollections(): ConfiguredSiteCollection[] {
-  return siteCollections.map((c) => ({ ...c }));
-}
-
-/** One configured collection, or null when `configureSite` didn't declare it. */
-export function getSiteCollection(name: string): ConfiguredSiteCollection | null {
-  return siteCollections.find((c) => c.name === name) ?? null;
 }
 
 /** The regions given to `configureSite`, in declaration order. */
@@ -120,5 +93,4 @@ export function resetSiteConfig(): void {
   sitePages = null;
   siteCatchAll = false;
   siteRegions = [];
-  siteCollections = [];
 }

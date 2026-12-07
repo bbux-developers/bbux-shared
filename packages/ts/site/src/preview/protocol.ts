@@ -6,7 +6,8 @@
 
 import type { BlockRegistry } from '../registry';
 import type { SitePage } from '../site';
-import type { Block, FieldDef } from '../types';
+import { collectionBinding } from '../collections';
+import type { Block, CollectionBinding, FieldDef } from '../types';
 
 /** The query parameter (with value "1") that asks a page for preview mode. */
 export const PREVIEW_PARAM = 'bbux-preview';
@@ -40,10 +41,8 @@ export type PreviewMessage =
       catchAll?: true;
       /** The site's regions from `configureSite({ regions })` (absent when none). */
       regions?: PreviewRegion[];
-      /** The site's collections from `configureSite({ collections })` (absent when none). */
-      collections?: PreviewCollection[];
       /** The entry this page shows (an entry page, `path` is then its
-       *  collection's pattern, e.g. `/projects/:slug`). */
+       *  template's pattern, e.g. `/projects/:slug`). */
       entry?: PreviewEntry;
     }
   | { source: typeof PREVIEW_SOURCE; type: 'select'; id: string | null }
@@ -51,23 +50,10 @@ export type PreviewMessage =
   | { source: typeof PREVIEW_SOURCE; type: 'hover'; id: string | null }
   | { source: typeof PREVIEW_SOURCE; type: 'error'; id: string; message: string };
 
-/** A collection as the editor receives it (its entries come from bbux). */
-export interface PreviewCollection {
-  name: string;
-  label: string;
-  definitionKey: string;
-  list: string;
-  path: string;
-  param: string;
-  titleField: string;
-  linkable: boolean;
-  /** The page listing the entries (absent when the collection has none). */
-  listPath?: string;
-}
-
 /** The entry an entry page is showing. */
 export interface PreviewEntry {
-  collection: string;
+  /** The entry's definition id in bbux. */
+  definition: string;
   id: string;
   title: string;
   path: string;
@@ -112,6 +98,9 @@ export type EditorMessage =
       /** Draft blocks per region name, rendered selectable inside each
        *  `<BbuxRegion>`. A region left out shows its published content. */
       regions?: Record<string, Block[]>;
+      /** Draft collection bindings of template pages by path (null: unbound),
+       *  so a binding changed in the editor routes entry pages before it's published. */
+      collections?: Record<string, CollectionBinding | null>;
     }
   | { source: typeof EDITOR_SOURCE; type: 'scrollTo'; id: string };
 
@@ -164,6 +153,8 @@ export function readEditorMessage(event: MessageEvent): EditorMessage | null {
     }
     const regions = readRegionDrafts(data.regions);
     if (regions) msg.regions = regions;
+    const collections = readCollectionDrafts(data.collections);
+    if (collections) msg.collections = collections;
     if (isPreviewTheme(data.theme)) {
       msg.theme = { color: data.theme.color.trim(), foreground: data.theme.foreground.trim() };
     }
@@ -176,6 +167,17 @@ export function readEditorMessage(event: MessageEvent): EditorMessage | null {
 }
 
 const REGION_NAME = /^[a-z][a-z0-9-]{0,39}$/;
+const TEMPLATE_PATH = /^\/[a-z0-9:/-]{1,200}$/;
+
+function readCollectionDrafts(value: unknown): Record<string, CollectionBinding | null> | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const out: Record<string, CollectionBinding | null> = {};
+  for (const [path, binding] of Object.entries(value as Record<string, unknown>)) {
+    if (!TEMPLATE_PATH.test(path) || !path.includes('/:')) continue;
+    out[path] = binding === null ? null : collectionBinding(binding);
+  }
+  return out;
+}
 
 function readRegionDrafts(value: unknown): Record<string, Block[]> | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;

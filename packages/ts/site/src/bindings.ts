@@ -1,11 +1,14 @@
 import { createContext, useContext } from 'react';
-import { entryTitle, mediaSrc, type ConfiguredSiteCollection, type Entry } from './collections';
+import { entryTitle, mediaSrc, roleField, type Entry } from './collections';
+import type { CollectionRoute } from './routes';
+import type { CollectionBinding } from './types';
 import type { FieldDef } from './types';
 
 /**
  * A block prop bound to the current entry (bbux cms-design/29): stored in the
  * page document as `{ "$entry": "hero" }` and replaced by the entry's value
- * (coerced to the prop's field kind) when an entry page renders.
+ * (coerced to the prop's field kind) when an entry page renders. The first
+ * segment may be a role (`image`) the template's binding maps to a field.
  */
 export interface EntryBinding {
   $entry: string;
@@ -29,8 +32,10 @@ export function bindEntry(field: string): EntryBinding {
 }
 
 export interface EntryContextValue {
-  collection: ConfiguredSiteCollection;
+  binding: CollectionBinding;
   entry: Entry;
+  /** The template route the entry's page is served at. */
+  route: CollectionRoute;
 }
 
 export const EntryContext = createContext<EntryContextValue | null>(null);
@@ -40,9 +45,10 @@ export function useEntry(): EntryContextValue | null {
   return useContext(EntryContext);
 }
 
-function lookup(entry: Entry, path: string): unknown {
+function lookup(binding: CollectionBinding, entry: Entry, path: string): unknown {
+  const [head, ...rest] = path.split('.');
   let v: unknown = entry;
-  for (const key of path.split('.')) {
+  for (const key of [roleField(binding, head!), ...rest]) {
     if (!v || typeof v !== 'object') return undefined;
     v = (v as Record<string, unknown>)[key];
   }
@@ -117,7 +123,11 @@ export function resolveBindings(
     if (!isEntryBinding(value)) continue;
     out ??= { ...props };
     const resolved = current
-      ? coerce(lookup(current.entry, value.$entry), fields[key], entryTitle(current.collection, current.entry))
+      ? coerce(
+          lookup(current.binding, current.entry, value.$entry),
+          fields[key],
+          entryTitle(current.binding, current.entry),
+        )
       : undefined;
     if (resolved === undefined) delete out[key];
     else out[key] = resolved;

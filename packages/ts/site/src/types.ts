@@ -20,6 +20,9 @@ export interface PageData {
   blocks: Block[];
   /** ISO timestamp of the last publish. */
   publishedAt: string | null;
+  /** A template page's collection (`/projects/:slug`): the bbux definition
+   *  whose entries each get a page at this path (cms-design/29). */
+  collection?: CollectionBinding;
 }
 
 /** A site-wide region as `GET /_bbux/region` returns it (published only). */
@@ -40,8 +43,38 @@ export interface LinkValue {
   newTab?: boolean;
   /** A collection entry this links to: rendered at the entry's current path
    *  (`useLinkHref`), so renaming its slug doesn't break the link. `href` is
-   *  the path when the link was picked, used until the collection loads. */
-  entry?: { collection: string; id: string };
+   *  the path when the link was picked, used until the entries load. */
+  entry?: EntryRef;
+}
+
+/** An entry of a bbux definition, by id. */
+export interface EntryRef {
+  definition: string;
+  id: string;
+}
+
+/** The roles a collection block reads from an entry; each maps to one of the
+ *  definition's fields (by default the field of the same name). */
+export type CollectionRole = 'title' | 'slug' | 'image' | 'gallery' | 'body';
+
+export interface CollectionOrder {
+  /** An entry field (property name). */
+  field: string;
+  direction: 'ASC' | 'DESC';
+}
+
+/**
+ * Which bbux definition a block or template page reads, and how its fields
+ * map onto the roles the site uses. Stored in bbux (the block's prop, the
+ * template page's collection), never in the site's code.
+ */
+export interface CollectionBinding {
+  /** The definition's id in bbux. */
+  definition: string;
+  /** Role (or route `:param`) → the definition's property name, where it
+   *  differs from the role's own name (`{ image: 'hero' }`). */
+  fields?: Partial<Record<CollectionRole, string>> & Record<string, string>;
+  orderBy?: CollectionOrder;
 }
 
 /** Value of an `image` field. */
@@ -50,10 +83,11 @@ export interface ImageValue {
   alt: string;
 }
 
-/** Value of a `collection` field: which published entries of the field's
- *  collection a block shows (bbux cms-design/29). Never the entries' content:
- *  that always comes from bbux. */
-export interface CollectionSource {
+/** Value of a `collection` field: the definition a block reads (picked in the
+ *  editor) and which of its published entries it shows (bbux cms-design/29).
+ *  Never the entries' content: that always comes from bbux. Without a
+ *  `definition` the block shows no entries. */
+export interface CollectionSource extends Partial<CollectionBinding> {
   /** `all`: every published entry, in the collection's order. `pick`: the
    *  entries in `ids`, in that order. */
   mode: 'all' | 'pick';
@@ -120,12 +154,13 @@ export interface EmailField extends FieldBase {
   kind: 'email';
 }
 
-/** A block's entries from a collection (`configureSite({ collections })`),
- *  chosen by the editor as "all" or "these", never typed in by hand. */
+/** A block's entries from a bbux definition the editor picks (any definition
+ *  with the `requires` roles), shown as "all" or "these", never typed in by hand. */
 export interface CollectionField extends FieldBase {
   kind: 'collection';
-  /** The collection's name in `configureSite({ collections })`. */
-  collection: string;
+  /** Roles every entry must be able to fill; the editor greys out
+   *  definitions without a field for each. */
+  requires?: CollectionRole[];
   /** Let editors choose which entries to show (default true). */
   pick?: boolean;
   /** Offer "Show at most" up to this many (absent: no limit option). */

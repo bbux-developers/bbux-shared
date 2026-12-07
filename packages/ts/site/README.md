@@ -74,12 +74,9 @@ export const registry = createRegistry([
   drafted, published and discarded like a page. Render it outside `<BbuxPage>`
   (e.g. in the site's layout); give it a registry of its own so its blocks are
   not offered on pages.
-- `configureSite({ collections: { projects: { label?, definitionKey, path:
-  '/projects/:slug', list?, titleField?, fields?, orderBy?, linkable? } } })` —
-  declares a collection route; see "Collections".
-- `<BbuxEntryPage collection value registry defaultBlocks notFound loading?
-  layout? />` — one entry's page from the collection's template; see
-  "Collections".
+- `<BbuxEntryPage route value registry notFound defaultBlocks? loading?
+  layout? />` — one entry's page from its template page; `<BbuxCatchAll>`
+  renders it for you. See "Collections".
 - `renderBlocks(blocks, registry, entry?)` — the same rendering, for previews/prerender
   and the site's hardcoded fallback.
 - `useBlockPosition()`, `<BlockPositionProvider value>` and the `BlockPosition`
@@ -92,90 +89,92 @@ export const registry = createRegistry([
 
 ## Collections
 
-A collection route is a page per entry of a bbux definition (e.g. every
-Project at `/projects/:slug`), with one editable **template page** for all of
-them (bbux cms-design/29):
+Nothing in the site's code names a bbux definition. Which definition a block
+or page reads is **data in bbux**, chosen in the editor (bbux cms-design/29):
+
+- a block's `collection` field value (`CollectionSource`) carries a
+  `CollectionBinding`: `{ definition, fields?, orderBy? }` plus which entries
+  to show;
+- a **template page** (a bbux page whose path has one `:param`, e.g.
+  `/projects/:slug`) carries a `collection` binding; each published entry of
+  that definition then has a page at the path with the param filled in.
+
+`fields` maps the roles the site reads — `title`, `slug`, `image`, `gallery`,
+`body` (and a route's `:param`) — to the definition's property names where
+they differ (`{ image: 'hero' }`). Unmapped roles read the property of the
+same name, so a differently named definition works by changing the mapping in
+the editor, never the code.
+
+### Entry pages
+
+End the router with `<BbuxCatchAll>`: when the path matches a bound template
+page it renders `<BbuxEntryPage>` (the template's published blocks with the
+entry's values), and `layout` gets `{ path, title, description, image, entry }`
+from the entry's `title`, `body` and `image` roles.
 
 ```tsx
-configureSite({
-  pages,
-  collections: {
-    projects: {
-      label: 'Projects',
-      definitionKey: 'project',
-      path: '/projects/:slug',
-      fields: 'hero { id } facts { title text }',
-      orderBy: { field: 'SORT_ORDER', direction: 'ASC' },
-    },
-  },
-});
-
 const template: Block[] = [
   { id: 'intro', type: 'Banner', props: { title: bindEntry('title'), points: bindEntry('facts') } },
-  { id: 'image', type: 'FullImage', props: { image: bindEntry('hero') } },
+  { id: 'image', type: 'FullImage', props: { image: bindEntry('image') } },
 ];
-
-function ProjectRoute() {
-  const { slug = '' } = useParams();
-  return (
-    <BbuxEntryPage collection="projects" value={slug} registry={registry}
-      defaultBlocks={template} notFound={<NotFound />} />
-  );
-}
 ```
 
-- The entries are read keylessly (published only) from `POST /_bbux/graphql`
-  with operation name `bbuxCollection_<name>`: `<list>(definitionKey, limit:
-  500, orderBy?) { data { id <param> <titleField> <fields> } }`. `useCollection(name)`
-  → `{ entries, loading, collection }` shares one read per page load; a
-  prerender may inline the response as `<script type="application/json"
-  id="bbux-collection-<name>">` (`prerenderedCollectionId(name)`), which is
-  shown first and then refreshed.
+- `useCollectionRoutes()` → `{ routes, loaded }` reads the template pages from
+  `GET /_bbux/pages` once per page load (a prerender may inline the response
+  as `<script type="application/json" id="bbux-pages">`, `PRERENDERED_PAGES_ID`).
+  `matchCollectionRoute(routes, path)`, `routeForDefinition(routes, id)` and
+  `entryPath(route, entry)` are the pure helpers.
+- Entries are read keylessly (published only) from
+  `GET /_bbux/entries?definition=<id>[&orderBy=<field>&direction=ASC|DESC]` →
+  `{ definition, entries: [{ id, …every field }] }`. `useEntries(binding)`
+  shares one read per binding per page load; a prerender may inline the
+  response as `<script type="application/json" id="bbux-entries-<id>[-<field>-<asc|desc>]">`
+  (`prerenderedEntriesId(binding)`), shown first and then refreshed.
 - `bindEntry(field)` (`{ $entry: field }`) binds a block prop to the entry's
-  field. It is coerced by the prop's kind: an `image` takes a media `{ id }` as
-  `{ src: '/_bbux/media/<id>', alt }` (the media's alt text, else the entry's
-  title), a `list` maps its items (a list of media, like Article's `gallery`,
-  fills each item's `image` field), text kinds become strings. Without an entry, or when the field is empty, the prop
-  falls back to the block's default. `useEntry()` gives a block the current
-  `{ collection, entry }` (e.g. for previous/next links).
-- `entryLink(collection, entry)` → `{ label, href, entry: { collection, id } }`;
-  `useLinkHref(link)` resolves such a link to the entry's current path, so a
-  renamed slug keeps working (falls back to `href`). The editor's link picker
-  stores these for `linkable` collections.
-- In preview, `ready` lists `collections` (with `listPath`) and, on an entry
-  page, the `entry` (`{ collection, id, title, path }`); `path` is then the
-  template's pattern.
-- `listPath` is the page that lists the entries (default: `path` without its
-  trailing `:param`, so `/projects`). The editor's page switcher shows the
-  template and the entries nested under that page.
+  field; the first segment may be a role (`image`), read through the
+  template's field map. It is coerced by the prop's kind: an `image` takes a
+  media `{ id }` as `{ src: '/_bbux/media/<id>', alt }` (the media's alt text,
+  else the entry's title), a `list` maps its items (a list of media fills each
+  item's `image` field), text kinds become strings. Without an entry, or when
+  the field is empty, the prop falls back to the block's default. `useEntry()`
+  gives a block the current `{ binding, entry, route }`.
+- A link to an entry is `{ label, href, entry: { definition, id } }`;
+  `useLinkHref(link)` resolves it to the entry's current page, so a renamed
+  slug keeps working (falls back to `href`).
+- In preview, an entry page's `ready` carries `path` = the template's pattern
+  and `entry` (`{ definition, id, title, path }`). The editor's `render` may
+  carry `collections` (draft bindings by template path), so an unpublished
+  binding already routes in the preview.
 
 ### Blocks that show a collection
 
 A block that lists entries (a grid, a slider) never takes hand-typed items: it
-has one `collection` field, whose value (`CollectionSource`) only says which
-published entries to show. The content always comes from bbux.
+has one `collection` field. `requires` lists the roles it needs; the editor
+greys out definitions that can't fill them.
 
 ```tsx
-function ProjectGrid({ projects }: { projects: CollectionSource }) {
-  const { entries, collection } = useCollectionSource('projects', projects);
-  return <Grid tiles={collection ? entries.map((e) => entryLink(collection, e)) : []} />;
+function CollectionGrid({ items }: { items: CollectionSource }) {
+  const { items: shown } = useCollectionItems(items);
+  return <Grid tiles={shown.map((i) => ({ title: i.title, href: i.href, image: i.image }))} />;
 }
 
 defineBlock({
-  type: 'ProjectGrid',
-  label: 'Project grid',
-  fields: { projects: { kind: 'collection', label: 'Projects', collection: 'projects', maxLimit: 24 } },
-  defaults: { projects: { mode: 'all' } },
-  component: ProjectGrid,
+  type: 'CollectionGrid',
+  label: 'Collection grid',
+  fields: { items: { kind: 'collection', label: 'Entries', requires: ['title', 'slug', 'image'], maxLimit: 24 } },
+  defaults: { items: { mode: 'all' } },
+  component: CollectionGrid,
 });
 ```
 
-- `{ mode: 'all', limit? }` shows every published entry in the collection's
-  order (the first `limit`); `{ mode: 'pick', ids }` shows those entries in
-  that order, skipping any no longer published. `pick: false` on the field
-  hides the choice; `maxLimit` offers "Show at most".
-- Any other stored value (e.g. a list saved before the block had this field)
-  shows every entry. `selectEntries(entries, source)` is the pure version.
+- `useCollectionItems(source)` → `{ items, loading, binding }`; each item has
+  `id, title, href` (its page, when a template is bound to the definition),
+  `image, gallery, body, link, entry`. Without a `definition` it shows nothing.
+- `{ mode: 'all', limit? }` shows every published entry in the binding's order
+  (the first `limit`); `{ mode: 'pick', ids }` shows those entries in that
+  order, skipping any no longer published. `pick: false` on the field hides
+  the choice; `maxLimit` offers "Show at most". `selectEntries(entries,
+  source)` is the pure version.
 
 ## Block position
 

@@ -59,7 +59,7 @@ defineBlock({
 defineBlock({
   type: 'Grid',
   label: 'Grid',
-  fields: { projects: { kind: 'collection', label: 'Projects', collection: 'projects', maxLimit: 12 } },
+  fields: { projects: { kind: 'collection', label: 'Projects', requires: ['title', 'image'], maxLimit: 12 } },
   defaults: { projects: { mode: 'all' } },
   component: (_: { projects: CollectionSource }) => null,
 });

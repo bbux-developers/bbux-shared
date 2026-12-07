@@ -9,7 +9,8 @@ import {
 } from 'react';
 import { resolveBindings, type EntryContextValue } from '../bindings';
 import { BlockPositionProvider, blockPositions } from '../block-position';
-import { entryPath, entryTitle } from '../collections';
+import { entryTitle } from '../collections';
+import { entryPath, setDraftCollectionRoutes } from '../routes';
 import type { BlockRegistry } from '../registry';
 import type { Block } from '../types';
 import {
@@ -18,7 +19,6 @@ import {
   blockElement, createOverlay, measureBlock } from './overlay';
 import {
   getSiteCatchAll,
-  getSiteCollections,
   getSitePages,
   getSiteRegion,
   getSiteRegions,
@@ -110,6 +110,7 @@ export function useBbuxPreview(
           regions,
         });
         setRegionDrafts(regions);
+        if (msg.collections) setDraftCollectionRoutes(msg.collections);
         const theme = msg.theme;
         if (theme) {
           setEditorTheme((t) =>
@@ -140,27 +141,13 @@ export function useBbuxPreview(
         defaultBlocks: serializeBlocks(r.defaultBlocks),
       }));
     }
-    const collections = getSiteCollections();
-    if (collections.length > 0) {
-      ready.collections = collections.map((c) => ({
-        name: c.name,
-        label: c.label,
-        definitionKey: c.definitionKey,
-        list: c.list,
-        path: c.path,
-        param: c.param,
-        titleField: c.titleField,
-        linkable: c.linkable,
-        ...(c.listPath ? { listPath: c.listPath } : {}),
-      }));
-    }
     if (entryRef.current) {
-      const { collection, entry: current } = entryRef.current;
+      const { binding, entry: current, route } = entryRef.current;
       ready.entry = {
-        collection: collection.name,
+        definition: binding.definition,
         id: current.id,
-        title: entryTitle(collection, current),
-        path: entryPath(collection, current) ?? '',
+        title: entryTitle(binding, current),
+        path: entryPath(route, current) ?? '',
       };
     }
     postToEditor(ready);
