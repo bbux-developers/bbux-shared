@@ -1,7 +1,6 @@
 import type {
   CollectionBinding,
   CollectionOrder,
-  CollectionRole,
   CollectionSource,
   EntryRef,
   ImageValue,
