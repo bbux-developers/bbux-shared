@@ -106,6 +106,21 @@ func TestSignInEmail(t *testing.T) {
 	}
 }
 
+func TestEmailOutlinesAreBackgroundsSoOutlookDarkModeDarkensThem(t *testing.T) {
+	e, err := SignInEmail(Brand{Theme: ThemeRed}, "l", "1", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := strings.Count(e.HTML, `class="edge" bgcolor="#e5e5e5"`); n != 3 {
+		t.Errorf("edges drawn as backgrounds = %d, want 3 (card, code box, divider)", n)
+	}
+	for _, banned := range []string{"border:1px", "border-top:1px", "border-bottom:1px"} {
+		if strings.Contains(e.HTML, banned) {
+			t.Errorf("html has a CSS %q, which Outlook dark mode keeps light", banned)
+		}
+	}
+}
+
 func TestYellowTheme(t *testing.T) {
 	e, err := SignInEmail(Brand{AssetBase: "http://localhost:3000/email", Theme: ThemeYellow}, "l", "1", 0)
 	if err != nil {
