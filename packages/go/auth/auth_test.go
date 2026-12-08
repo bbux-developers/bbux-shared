@@ -121,6 +121,16 @@ func TestEmailOutlinesAreBackgroundsSoOutlookDarkModeDarkensThem(t *testing.T) {
 	}
 }
 
+func TestEmailHeaderIsAnImageSoOutlookDarkModeKeepsItBlack(t *testing.T) {
+	e, err := SignInEmail(Brand{Theme: ThemeRed}, "l", "1", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(e.HTML, `class="pad hdr" bgcolor="#0b0b0c" style="background:#0b0b0c;background-image:linear-gradient(#0b0b0c,#0b0b0c);`) {
+		t.Error("header must paint its black as a background image, which Outlook dark mode does not recolour")
+	}
+}
+
 func TestYellowTheme(t *testing.T) {
 	e, err := SignInEmail(Brand{AssetBase: "http://localhost:3000/email", Theme: ThemeYellow}, "l", "1", 0)
 	if err != nil {
