@@ -32,13 +32,12 @@ type Theme struct {
 	Button     string
 	ButtonText string
 	Link       string
-	LinkDark   string
 	Mark       string
 }
 
 var (
-	ThemeYellow = Theme{Button: "#eab308", ButtonText: "#1c1300", Link: "#a16207", LinkDark: "#eab308", Mark: "bbux-mark.png"}
-	ThemeRed    = Theme{Button: "#ef4444", ButtonText: "#ffffff", Link: "#b91c1c", LinkDark: "#f87171", Mark: "bbux-mark-red.png"}
+	ThemeYellow = Theme{Button: "#eab308", ButtonText: "#1c1300", Link: "#a16207", Mark: "bbux-mark.png"}
+	ThemeRed    = Theme{Button: "#ef4444", ButtonText: "#ffffff", Link: "#b91c1c", Mark: "bbux-mark-red.png"}
 )
 
 type Brand struct {
