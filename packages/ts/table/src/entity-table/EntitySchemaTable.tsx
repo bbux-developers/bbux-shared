@@ -317,13 +317,24 @@ export interface EntitySchemaTableProps<T> {
   // Defaults to the count + the title lower-cased, with an "s" added when n
   // isn't 1 (the title is usually singular: "User" → "2 users").
   countLabel?: (n: number) => string;
+  // The plural noun for the rows, e.g. "articles", used in the filtered-empty
+  // state ("No articles match your filters"). Defaults to the title lower-cased
+  // with an "s" added (the title is usually singular).
+  pluralNoun?: string;
+}
+
+function pluralOf(title: string): string {
+  const noun = title.toLowerCase();
+  return noun.endsWith('s') ? noun : `${noun}s`;
 }
 
 export function defaultCountLabel(title: string, n: number): string {
-  const noun = title.toLowerCase();
   const formatted = new Intl.NumberFormat('en-AU').format(n);
-  if (n === 1 || noun.endsWith('s')) return `${formatted} ${noun}`;
-  return `${formatted} ${noun}s`;
+  return `${formatted} ${n === 1 ? title.toLowerCase() : pluralOf(title)}`;
+}
+
+export function filteredEmptyTitle(title: string, pluralNoun?: string): string {
+  return `No ${pluralNoun || pluralOf(title)} match your filters`;
 }
 
 // assignRef writes an element into a callback or object ref.
@@ -375,6 +386,7 @@ export function EntitySchemaTable<T>({
   showHeader = true,
   countLabel,
   emptyState,
+  pluralNoun,
 }: EntitySchemaTableProps<T>) {
   const navigate = useNavigate();
   const { openModal, activeId } = useModals();
@@ -1607,8 +1619,7 @@ export function EntitySchemaTable<T>({
                       <div className="sticky left-0 w-[100cqi]">
                         <EmptyState
                           icon={emptyIcon}
-                          title={`No ${title.toLowerCase()} match your filters`}
-                          description="Try adjusting or clearing your filters to see more."
+                          title={filteredEmptyTitle(title, pluralNoun)}
                           action={
                             <Button
                               variant="secondary"

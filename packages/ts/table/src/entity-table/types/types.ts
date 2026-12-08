@@ -64,6 +64,10 @@ export interface CustomRowAction {
    *  action opens stacks on top of it instead of replacing it. Set this on
    *  actions that open a dialog (e.g. Set PIN); leave it off for navigation. */
   keepOpen?: boolean;
+  /** Keyboard shortcut shown at the end of the item (e.g. "⌘J 1"). */
+  kbd?: string;
+  /** Renders a separator above the item (e.g. before a destructive action). */
+  separated?: boolean;
 }
 
 /** Multi-row counterpart to CustomRowAction: `onSelect` receives every selected

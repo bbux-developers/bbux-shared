@@ -208,6 +208,26 @@ describe('BulkActionsMenu — single-row customActions', () => {
     await user.click(item);
     expect(onSelect).toHaveBeenCalledTimes(1);
   });
+
+  it('shows a custom action shortcut and separates a destructive one', async () => {
+    renderMenu(ROWS.slice(0, 1), {
+      entityNoun: 'person',
+      nameOf: (r) => r.name,
+      customActions: () => [
+        { label: 'Restore', onSelect: vi.fn(), kbd: '⌘J 1' },
+        { label: 'Delete forever', onSelect: vi.fn(), kbd: '⌘X 1', danger: true, separated: true },
+      ],
+    });
+    const restore = await screen.findByText('Restore');
+    expect(restore.closest('[cmdk-item]')?.textContent).toContain('⌘J 1');
+    const destroy = (await screen.findByText('Delete forever')).closest('[cmdk-item]');
+    expect(destroy?.textContent).toContain('⌘X 1');
+    expect(destroy?.className).toContain('text-danger');
+    expect(destroy?.previousElementSibling?.getAttribute('data-slot')).toBe('command-separator');
+    expect(restore.closest('[cmdk-item]')?.previousElementSibling?.getAttribute('data-slot')).not.toBe(
+      'command-separator',
+    );
+  });
 });
 
 describe('BulkActionsMenu — batched delete', () => {

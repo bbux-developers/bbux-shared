@@ -11,7 +11,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { ConfirmDeleteModal } from './helpers/ConfirmDeleteModal';
 import { Button } from '../button';
@@ -22,6 +22,7 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
+  CommandSeparator,
 } from '../command';
 import { Kbd, KbdGroup } from '@bbux/ui';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@bbux/ui';
@@ -376,22 +377,25 @@ export function BulkActionsMenu<T>({
                     ?.customActions?.(single)
                     .filter((a) => !a.hidden)
                     .map((a) => (
-                      <CommandItem
-                        key={a.label}
-                        value={a.label}
-                        onSelect={() => {
-                          a.onSelect();
-                          // keepOpen actions (e.g. Set PIN) leave the menu open
-                          // so the modal they open stacks on top of it.
-                          if (!a.keepOpen) onClose();
-                        }}
-                        className={
-                          a.danger ? 'text-danger data-[selected=true]:text-danger' : undefined
-                        }
-                      >
-                        {a.icon}
-                        {a.label}
-                      </CommandItem>
+                      <Fragment key={a.label}>
+                        {a.separated ? <CommandSeparator className="my-1" /> : null}
+                        <CommandItem
+                          value={a.label}
+                          onSelect={() => {
+                            a.onSelect();
+                            // keepOpen actions (e.g. Set PIN) leave the menu open
+                            // so the modal they open stacks on top of it.
+                            if (!a.keepOpen) onClose();
+                          }}
+                          className={
+                            a.danger ? 'text-danger data-[selected=true]:text-danger' : undefined
+                          }
+                        >
+                          {a.icon}
+                          {a.label}
+                          {a.kbd ? <Kbd className="ml-auto">{a.kbd}</Kbd> : null}
+                        </CommandItem>
+                      </Fragment>
                     ))}
                 </CommandGroup>
               ) : null}
