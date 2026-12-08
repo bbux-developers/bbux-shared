@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>{{.Subject}}</title>
+<style>
+  body{margin:0;padding:0;background:#f5f5f5}
+  a{color:{{.Theme.Link}}}
+  @media (max-width:620px){
+    .wrap{width:100% !important}
+    .pad{padding-left:20px !important;padding-right:20px !important}
+    .h1{font-size:22px !important}
+    .code{font-size:30px !important}
+  }
+  @media (prefers-color-scheme:dark){
+    body,.page{background:#1c1c1c !important}
+    .card{background:#0a0a0a !important;border-color:#272727 !important}
+    .fg{color:#fafafa !important}
+    .mfg{color:#a3a3a3 !important}
+    .rule{border-color:#272727 !important}
+    .codebox{background:#1c1c1c !important;border-color:#272727 !important}
+    .lnk{color:{{.Theme.LinkDark}} !important}
+  }
+</style>
+</head>
+<body class="page" style="margin:0;padding:0;background:#f5f5f5">
+<div style="display:none;max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:#f5f5f5">{{.Preheader}}</div>
+<table role="presentation" class="page" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#f5f5f5" style="background:#f5f5f5">
+<tr><td align="center" style="padding:24px 12px 40px">
+
+  <table role="presentation" class="wrap" width="600" cellpadding="0" cellspacing="0" border="0" style="width:600px;max-width:600px">
+
+    <tr><td class="pad" bgcolor="#0b0b0c" style="background:#0b0b0c;border-radius:12px 12px 0 0;padding:20px 32px">
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+        <td style="padding-right:10px;line-height:0"><img src="{{.Theme.MarkURL}}" width="40" height="40" alt="" style="display:block;border:0"></td>
+        <td style="font-family:Inter,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;font-size:18px;line-height:1;font-weight:800;letter-spacing:1px;color:#fafafa">{{.BrandWord}}</td>
+      </tr></table>
+    </td></tr>
+
+    <tr><td class="card pad" bgcolor="#ffffff" style="background:#ffffff;border:1px solid #e5e5e5;border-top:0;border-radius:0 0 12px 12px;padding:36px 32px 28px;font-family:Inter,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif">
+
+      <h1 class="h1 fg" style="margin:0 0 20px;font-size:24px;line-height:1.25;font-weight:700;color:#0a0a0a">{{.Title}}</h1>
+
+      <p class="fg" style="margin:0 0 20px;font-size:15px;line-height:1.6;color:#0a0a0a">{{.LeadHTML}}</p>
+
+      {{if .Code}}
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 8px"><tr>
+        <td class="codebox" align="center" bgcolor="#f5f5f5" style="background:#f5f5f5;border:1px solid #e5e5e5;border-radius:10px;padding:18px 12px">
+          <span class="code fg" style="font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,'Courier New',monospace;font-size:34px;line-height:1;font-weight:700;letter-spacing:9px;color:#0a0a0a;-webkit-user-select:all;user-select:all">{{.Code}}</span>
+        </td>
+      </tr></table>
+      <p class="mfg" style="margin:0 0 20px;font-size:12px;line-height:1.6;color:#6b6b6b;text-align:center">Select the code to copy it, or use the button below.</p>
+      {{end}}
+
+      <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px"><tr>
+        <td bgcolor="{{.Theme.Button}}" style="background:{{.Theme.Button}};border-radius:8px">
+          <a href="{{.CTAURL}}" style="display:inline-block;padding:13px 26px;font-family:Inter,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;font-size:15px;line-height:1;font-weight:600;color:{{.Theme.ButtonText}};text-decoration:none;border-radius:8px">{{.CTALabel}}</a>
+        </td>
+      </tr></table>
+
+      <p class="mfg" style="margin:0 0 20px;font-size:12px;line-height:1.6;color:#6b6b6b">Button not working? Paste this into your browser:<br><a class="lnk" href="{{.CTAURL}}" style="font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,'Courier New',monospace;font-size:11px;color:{{.Theme.Link}};text-decoration:none;word-break:break-all">{{.CTAURL}}</a></p>
+
+      <p class="mfg rule" style="margin:0;padding-top:16px;border-top:1px solid #e5e5e5;font-size:13px;line-height:1.6;color:#6b6b6b">{{.SmallPrint}}</p>
+    </td></tr>
+
+    <tr><td class="pad mfg" style="padding:16px 32px 0;font-family:Inter,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;font-size:12px;line-height:1.6;color:#6b6b6b">{{.Reason}}{{if .SiteURL}}<br>{{.BrandName}}, <a class="lnk" href="{{.SiteURL}}" style="color:{{.Theme.Link}};text-decoration:none">{{.SiteHost}}</a>{{end}}</td></tr>
+
+  </table>
+
+</td></tr>
+</table>
+</body>
+</html>

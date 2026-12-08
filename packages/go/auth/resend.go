@@ -51,7 +51,16 @@ type resendRequest struct {
 
 // SendMagicLink emails the clickable link (and the fallback code) to the user.
 func (s *ResendEmailSender) SendMagicLink(ctx context.Context, to, link, code string) error {
-	return s.Send(ctx, to, SignInEmail(s.brand, link, code))
+	return s.SendSignIn(ctx, to, link, code, 0)
+}
+
+// SendSignIn emails the branded sign-in code and link, naming how long they last.
+func (s *ResendEmailSender) SendSignIn(ctx context.Context, to, link, code string, lifetime time.Duration) error {
+	e, err := SignInEmail(s.brand, link, code, lifetime)
+	if err != nil {
+		return err
+	}
+	return s.Send(ctx, to, e)
 }
 
 // WithBrand sets the name, accent colour and site link the emails carry.

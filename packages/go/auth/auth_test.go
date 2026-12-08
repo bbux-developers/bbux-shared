@@ -2,6 +2,9 @@ package auth
 
 import (
 	"context"
+	"os"
+	"path/filepath"
+	"time"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -81,48 +84,100 @@ func TestGenericAPIError_HidesDetail(t *testing.T) {
 }
 
 func TestSignInEmail(t *testing.T) {
-	e := SignInEmail(Brand{Name: "bbux", Color: "#123456", SiteURL: "https://app.bbux.dev"}, "https://app/verify?x=1#abc", "481516")
-	if e.Subject != "Your bbux sign-in link" {
+	e, err := SignInEmail(Brand{Name: "bbux", SiteURL: "https://app.bbux.dev", AssetBase: "https://app.bbux.dev/email", Theme: ThemeRed}, "https://app/auth/verify?x=1#abc", "481516", 15*time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e.Subject != "481516 is your bbux sign-in code" {
 		t.Fatalf("subject = %q", e.Subject)
 	}
-	for _, want := range []string{"Sign in to bbux", `href="https://app/verify?x=1#abc"`, "481516", "background:#123456", "app.bbux.dev"} {
+	for _, want := range []string{"Your bbux sign-in code", `href="https://app/auth/verify?x=1#abc"`, ">481516</span>", "background:#ef4444", "color:#ffffff", "https://app.bbux.dev/email/bbux-mark-red.png", ">app.bbux.dev</a>", "expire in 15 minutes", ">BBUX</td>"} {
 		if !strings.Contains(e.HTML, want) {
 			t.Errorf("html missing %q", want)
 		}
 	}
-	for _, want := range []string{"https://app/verify?x=1#abc", "481516"} {
+	if strings.Contains(e.HTML, "ZgotmplZ") {
+		t.Error("template escaper rejected a value")
+	}
+	for _, want := range []string{"Your code: 481516", "Sign in to bbux: https://app/auth/verify?x=1#abc", "bbux, https://app.bbux.dev"} {
 		if !strings.Contains(e.Text, want) {
-			t.Errorf("text missing %q", want)
+			t.Errorf("text missing %q:\n%s", want, e.Text)
 		}
 	}
 }
 
-func TestWelcomeEmail(t *testing.T) {
-	e := WelcomeEmail(Brand{}, Welcome{Name: "Sam", Account: "Acme <Co>", InvitedBy: "Pat", Link: "https://app/verify#l", SignInURL: "https://app.bbux.dev"})
-	if e.Subject != "Welcome to Acme <Co> on bbux" {
-		t.Fatalf("subject = %q", e.Subject)
+func TestYellowTheme(t *testing.T) {
+	e, err := SignInEmail(Brand{AssetBase: "http://localhost:3000/email", Theme: ThemeYellow}, "l", "1", 0)
+	if err != nil {
+		t.Fatal(err)
 	}
-	for _, want := range []string{"Welcome to bbux", "Hi Sam,", "Pat added you to Acme &lt;Co&gt; on bbux.", "Sign in to bbux", `href="https://app/verify#l"`, "sign in at https://app.bbux.dev"} {
+	for _, want := range []string{"background:#eab308", "color:#1c1300", "/email/bbux-mark.png", "expire shortly"} {
 		if !strings.Contains(e.HTML, want) {
 			t.Errorf("html missing %q", want)
 		}
 	}
-	if strings.Contains(e.HTML, "Or enter this code") {
-		t.Error("welcome email carries no code")
+}
+
+func TestInvitationEmail(t *testing.T) {
+	e, err := InvitationEmail(Brand{SiteURL: "https://app.bbux.dev"}, Invitation{To: "sam@example.com", Account: "Acme <Co>", InvitedBy: "Pat & Co", As: "an Editor", Link: "https://app/verify#l", Lifetime: 15 * time.Minute})
+	if err != nil {
+		t.Fatal(err)
 	}
-	if strings.Contains(e.HTML, "<Co>") {
-		t.Error("account name is not escaped")
+	if e.Subject != "Pat & Co invited you to Acme <Co> on bbux" {
+		t.Fatalf("subject = %q", e.Subject)
+	}
+	for _, want := range []string{"You&#39;re invited to Acme &lt;Co&gt;", "<strong>Pat &amp; Co</strong> added you to <strong>Acme &lt;Co&gt;</strong> on bbux as an Editor.", ">Open bbux</a>", `href="https://app/verify#l"`, "sam@example.com. The button works for 15 minutes. After that, sign in at app.bbux.dev"} {
+		if !strings.Contains(e.HTML, want) {
+			t.Errorf("html missing %q", want)
+		}
+	}
+	if strings.Contains(e.HTML, "Your code") || strings.Contains(e.HTML, "Select the code") {
+		t.Error("invitation carries no code block")
+	}
+	if !strings.Contains(e.Text, "Pat & Co added you to Acme <Co> on bbux as an Editor.") {
+		t.Errorf("text = %q", e.Text)
 	}
 }
 
-func TestWelcomeEmailWithoutInviter(t *testing.T) {
-	e := WelcomeEmail(Brand{Name: "bbux"}, Welcome{Link: "https://l"})
-	if !strings.Contains(e.Text, "Hi,\n\nYou've been added to bbux.") {
-		t.Fatalf("text = %q", e.Text)
+func TestInvitationWithoutInviterOrAccount(t *testing.T) {
+	e, err := InvitationEmail(Brand{}, Invitation{To: "x@example.com", Link: "https://l"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e.Subject != "You're invited to bbux" || !strings.Contains(e.Text, "You've been added to bbux. Open bbux") {
+		t.Fatalf("subject %q text %q", e.Subject, e.Text)
 	}
 }
 
 func TestSendersAreMailers(t *testing.T) {
 	var _ Mailer = (*ResendEmailSender)(nil)
 	var _ Mailer = LogEmailSender{}
+	var _ SignInSender = (*ResendEmailSender)(nil)
+}
+
+func TestWriteEmailPreviews(t *testing.T) {
+	dir := os.Getenv("EMAIL_PREVIEW_DIR")
+	if dir == "" {
+		t.Skip("EMAIL_PREVIEW_DIR not set")
+	}
+	asset := os.Getenv("EMAIL_PREVIEW_ASSETS")
+	for name, theme := range map[string]Theme{"red": ThemeRed, "yellow": ThemeYellow} {
+		b := Brand{SiteURL: "https://app.bbux.dev", AssetBase: asset, Theme: theme}
+		in, err := SignInEmail(b, "https://app.bbux.dev/auth/verify?preAuthSessionId=example#link", "483921", 15*time.Minute)
+		if err != nil {
+			t.Fatal(err)
+		}
+		inv, err := InvitationEmail(b, Invitation{To: "ben@example.com", Account: "Pete Smith Plumbing", InvitedBy: "Matt Blackburn", As: "an Editor", Link: "https://app.bbux.dev/auth/verify?preAuthSessionId=example#link", Lifetime: 15 * time.Minute})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for file, e := range map[string]Email{"sign-in-" + name: in, "invitation-" + name: inv} {
+			if err := os.WriteFile(filepath.Join(dir, file+".html"), []byte(e.HTML), 0o644); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(dir, file+".txt"), []byte(e.Subject+"\n\n"+e.Text), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
 }

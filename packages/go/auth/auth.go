@@ -23,6 +23,7 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"time"
 
 	"github.com/supertokens/supertokens-golang/ingredients/emaildelivery"
 	"github.com/supertokens/supertokens-golang/recipe/passwordless"
@@ -48,6 +49,11 @@ const flowType = "USER_INPUT_CODE_AND_MAGIC_LINK"
 // with no extra config.
 type EmailSender interface {
 	SendMagicLink(ctx context.Context, to, link, code string) error
+}
+
+// SignInSender is an EmailSender that can also say how long the code lasts.
+type SignInSender interface {
+	SendSignIn(ctx context.Context, to, link, code string, lifetime time.Duration) error
 }
 
 // LogEmailSender prints the magic link to the logs — the zero-dependency dev
@@ -122,6 +128,9 @@ func InitPasswordless(cfg Config) error {
 						return nil
 					}
 					pl := input.PasswordlessLogin
+					if ss, ok := cfg.Email.(SignInSender); ok {
+						return ss.SendSignIn(context.Background(), pl.Email, derefOr(pl.UrlWithLinkCode), derefOr(pl.UserInputCode), time.Duration(pl.CodeLifetime)*time.Millisecond)
+					}
 					return cfg.Email.SendMagicLink(context.Background(), pl.Email, derefOr(pl.UrlWithLinkCode), derefOr(pl.UserInputCode))
 				}
 				orig.SendEmail = &send

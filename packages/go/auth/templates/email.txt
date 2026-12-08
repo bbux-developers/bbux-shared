@@ -1,0 +1,17 @@
+{{.Title}}
+
+{{.LeadText}}
+{{- if .Code}}
+
+Your code: {{.Code}}
+{{- end}}
+
+{{.CTALabel}}: {{.CTAURL}}
+
+{{.SmallPrint}}
+
+--
+{{.Reason}}
+{{- if .SiteURL}}
+{{.BrandName}}, {{.SiteURL}}
+{{- end}}
