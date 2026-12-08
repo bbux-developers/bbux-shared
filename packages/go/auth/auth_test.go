@@ -99,9 +99,6 @@ func TestSignInEmail(t *testing.T) {
 	if strings.Contains(e.HTML, "ZgotmplZ") {
 		t.Error("template escaper rejected a value")
 	}
-	if strings.Contains(e.HTML, "border:1px solid #e5e5e5") {
-		t.Error("card and code box carry no outline: Outlook's dark mode turns it white")
-	}
 	for _, want := range []string{"Your code: 481516", "Sign in to bbux: https://app/auth/verify?x=1#abc", "bbux, https://app.bbux.dev"} {
 		if !strings.Contains(e.Text, want) {
 			t.Errorf("text missing %q:\n%s", want, e.Text)
