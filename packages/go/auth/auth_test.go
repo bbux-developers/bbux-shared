@@ -2,14 +2,14 @@ package auth
 
 import (
 	"context"
-	"os"
-	"path/filepath"
-	"time"
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestSelectSender(t *testing.T) {
