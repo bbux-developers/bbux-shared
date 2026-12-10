@@ -58,9 +58,11 @@ func (b Brand) withDefaults() Brand {
 }
 
 type Email struct {
-	Subject string
-	HTML    string
-	Text    string
+	Subject  string
+	HTML     string
+	Text     string
+	FromName string
+	ReplyTo  string
 }
 
 type Mailer interface {

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"net/mail"
 	"time"
 )
 
@@ -47,6 +48,24 @@ type resendRequest struct {
 	Subject string   `json:"subject"`
 	HTML    string   `json:"html"`
 	Text    string   `json:"text"`
+	ReplyTo []string `json:"reply_to,omitempty"`
+}
+
+// request builds the Resend payload. A FromName replaces the display name of
+// the verified sender but never its address; an unparsable ReplyTo is dropped.
+func (s *ResendEmailSender) request(to string, e Email) resendRequest {
+	req := resendRequest{From: s.from, To: []string{to}, Subject: e.Subject, HTML: e.HTML, Text: e.Text}
+	if e.FromName != "" {
+		if addr, err := mail.ParseAddress(s.from); err == nil {
+			req.From = (&mail.Address{Name: e.FromName, Address: addr.Address}).String()
+		}
+	}
+	if e.ReplyTo != "" {
+		if addr, err := mail.ParseAddress(e.ReplyTo); err == nil {
+			req.ReplyTo = []string{addr.Address}
+		}
+	}
+	return req
 }
 
 // SendMagicLink emails the clickable link (and the fallback code) to the user.
@@ -74,7 +93,7 @@ func (s *ResendEmailSender) WithBrand(b Brand) *ResendEmailSender {
 
 // Send delivers one rendered email through Resend.
 func (s *ResendEmailSender) Send(ctx context.Context, to string, e Email) error {
-	body, err := json.Marshal(resendRequest{From: s.from, To: []string{to}, Subject: e.Subject, HTML: e.HTML, Text: e.Text})
+	body, err := json.Marshal(s.request(to, e))
 	if err != nil {
 		return err
 	}

@@ -206,3 +206,21 @@ func TestWriteEmailPreviews(t *testing.T) {
 		}
 	}
 }
+
+func TestResendRequestCarriesFromNameAndReplyTo(t *testing.T) {
+	s := NewResendEmailSender("rk", "bbux <login@bbux.dev>", "bbux")
+	plain := s.request("a@example.com", Email{Subject: "s"})
+	if plain.From != "bbux <login@bbux.dev>" || plain.ReplyTo != nil {
+		t.Fatalf("plain request = %+v", plain)
+	}
+	got := s.request("a@example.com", Email{Subject: "s", FromName: "Acme Website", ReplyTo: "Ada <ada@example.com>"})
+	if got.From != `"Acme Website" <login@bbux.dev>` {
+		t.Fatalf("from = %q, want the template's name on the verified address", got.From)
+	}
+	if len(got.ReplyTo) != 1 || got.ReplyTo[0] != "ada@example.com" {
+		t.Fatalf("reply_to = %v", got.ReplyTo)
+	}
+	if bad := s.request("a@example.com", Email{ReplyTo: "not an address"}); bad.ReplyTo != nil {
+		t.Fatalf("an invalid reply-to is dropped, got %v", bad.ReplyTo)
+	}
+}
