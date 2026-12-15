@@ -16,6 +16,8 @@ export interface Column {
   icon?: string;
   color?: string;
   pinned?: string;
+  /** Starting pixel width; the user can still drag it. */
+  width?: number;
   /**
    * Primary (frontend-only): the column the row's detail link attaches to (the
    * clickable identity cell). Unset → the link falls back to the pinned/first

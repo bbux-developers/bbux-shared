@@ -321,6 +321,10 @@ export interface EntitySchemaTableProps<T> {
   // state ("No articles match your filters"). Defaults to the title lower-cased
   // with an "s" added (the title is usually singular).
   pluralNoun?: string;
+  // false → the table never publishes its state to a surrounding list toolbar
+  // (the router outlet context), for a table embedded in a page with its own
+  // header. Defaults to true.
+  toolbar?: boolean;
 }
 
 function pluralOf(title: string): string {
@@ -387,6 +391,7 @@ export function EntitySchemaTable<T>({
   countLabel,
   emptyState,
   pluralNoun,
+  toolbar = true,
 }: EntitySchemaTableProps<T>) {
   const navigate = useNavigate();
   const { openModal, activeId } = useModals();
@@ -484,7 +489,7 @@ export function EntitySchemaTable<T>({
   // useOutletContext returns null in that case; we no-op the toolbar
   // wiring so the embedded use stays the same.
   const outletCtx = useOutletContext<EntityListOutletContext | null>();
-  const setToolbar = outletCtx?.setToolbar;
+  const setToolbar = toolbar ? outletCtx?.setToolbar : undefined;
   useEffect(() => {
     if (!setToolbar) return;
     setToolbar({
@@ -1171,10 +1176,23 @@ export function EntitySchemaTable<T>({
   // re-render per pixel) and commits back into tableSettings on
   // drop. External updates (e.g. "reset to defaults") flow in via
   // the sync effect immediately below.
-  const [localSizing, setLocalSizing] = useState<ColumnSizingState>(tableSettings.columnWidths);
+  // Schema widths are the starting point; widths in tableSettings win.
+  // Keyed on the widths themselves so an inline (unmemoised) schema doesn't
+  // reset the sizing on every parent render.
+  const schemaWidths = JSON.stringify(
+    schema.columns.flatMap((c) => (c.width ? [[c.key, c.width]] : [])),
+  );
+  const committedSizing = useMemo<ColumnSizingState>(
+    () => ({
+      ...Object.fromEntries(JSON.parse(schemaWidths) as [string, number][]),
+      ...tableSettings.columnWidths,
+    }),
+    [schemaWidths, tableSettings.columnWidths],
+  );
+  const [localSizing, setLocalSizing] = useState<ColumnSizingState>(committedSizing);
   useEffect(() => {
-    setLocalSizing(tableSettings.columnWidths);
-  }, [tableSettings.columnWidths]);
+    setLocalSizing(committedSizing);
+  }, [committedSizing]);
 
   const hasExplicitSizing = Object.keys(localSizing).length > 0;
 

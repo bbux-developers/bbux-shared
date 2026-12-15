@@ -10,6 +10,8 @@ export interface ListSchemaLike {
   columns: ReadonlyArray<ColumnLike>;
 }
 
+export type VisibleColumns = 'all' | ReadonlyArray<string>;
+
 // TableSettings holds the per-tab display preferences the user
 // controls via the "Display options" popover. All local state for
 // now — when user preferences land in /v1/bootstrap, this shape
@@ -20,7 +22,9 @@ export interface TableSettings {
   subGroupBy: string | null;
   orderBy: string | null;
   orderDirection: 'asc' | 'desc';
-  visibleColumns: ReadonlyArray<string>;
+  // 'all' shows every schema column (including ones added later); a list
+  // shows exactly those keys. An empty list also means all (legacy).
+  visibleColumns: VisibleColumns;
   // Per-column pixel widths. Empty = auto layout; any entry flips
   // the table into table-layout: fixed and locks those columns at
   // the specified size. Managed by @tanstack/react-table on our
@@ -42,18 +46,32 @@ export function defaultTableSettings(schema: ListSchemaLike): TableSettings {
 }
 
 // A column is visible when its key appears in the settings' visible
-// set. Empty visible list means "all visible" — the UI disallows
-// dropping all columns but we belt-and-brace.
+// set, or the set is 'all'. Empty visible list means "all visible" too — the
+// UI disallows dropping all columns but we belt-and-brace.
 export function isColumnVisible(settings: TableSettings, key: string): boolean {
-  if (settings.visibleColumns.length === 0) return true;
-  return settings.visibleColumns.includes(key);
+  const { visibleColumns } = settings;
+  if (visibleColumns === 'all' || visibleColumns.length === 0) return true;
+  return visibleColumns.includes(key);
 }
 
-export function toggleColumn(settings: TableSettings, key: string): TableSettings {
-  const visible = settings.visibleColumns.includes(key);
-  const next = visible
-    ? settings.visibleColumns.filter((k) => k !== key)
-    : [...settings.visibleColumns, key];
+// The visible keys in schema order, resolving 'all' (and the legacy empty
+// list) against the schema.
+export function visibleColumnKeys(settings: TableSettings, schema: ListSchemaLike): string[] {
+  return schema.columns.map((c) => c.key).filter((key) => isColumnVisible(settings, key));
+}
+
+// toggleColumn needs the schema to hide a column while every column shows.
+export function toggleColumn(
+  settings: TableSettings,
+  key: string,
+  schema?: ListSchemaLike,
+): TableSettings {
+  const { visibleColumns } = settings;
+  const showsAll = visibleColumns === 'all' || visibleColumns.length === 0;
+  const current = showsAll ? (schema ? visibleColumnKeys(settings, schema) : null) : visibleColumns;
+  if (!current) return settings;
+  const visible = current.includes(key);
+  const next = visible ? current.filter((k) => k !== key) : [...current, key];
   // Don't let the user hide everything — leave the last column in.
   if (next.length === 0) return settings;
   return { ...settings, visibleColumns: next };
@@ -69,11 +87,7 @@ export function isDefaultTableSettings(settings: TableSettings, schema: ListSche
   if (settings.orderBy !== null) return false;
   if (settings.orderDirection !== 'desc') return false;
   if (Object.keys(settings.columnWidths).length > 0) return false;
-  const allKeys = schema.columns.map((c) => c.key);
-  if (settings.visibleColumns.length !== allKeys.length) return false;
-  const visible = new Set(settings.visibleColumns);
-  for (const key of allKeys) if (!visible.has(key)) return false;
-  return true;
+  return visibleColumnKeys(settings, schema).length === schema.columns.length;
 }
 
 // Clearing grouping also clears sub-grouping — a sub-grouping with

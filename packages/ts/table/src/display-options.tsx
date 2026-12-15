@@ -127,7 +127,7 @@ export function TableSettingsContent({ schema, settings, onChange }: TableSettin
               <button
                 key={col.key}
                 type="button"
-                onClick={() => onChange(toggleColumn(settings, col.key))}
+                onClick={() => onChange(toggleColumn(settings, col.key, schema))}
                 className={cn(
                   'inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs transition-colors',
                   visible
