@@ -8,6 +8,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from './cn';
@@ -104,64 +105,92 @@ function useInjectModalStyles() {
   }, []);
 }
 
+interface ModalStackState {
+  stack: ModalEntry[];
+  exiting: ReadonlySet<string>;
+}
+
+// The stack lives in an external store read through useSyncExternalStore: its
+// updates render synchronously, so `activeId` (and any effect keyed on it) has
+// caught up before the next event even when a modal is closed from async code.
+function createModalStore() {
+  let state: ModalStackState = { stack: [], exiting: new Set() };
+  const listeners = new Set<() => void>();
+  return {
+    get: () => state,
+    set(next: ModalStackState) {
+      state = next;
+      for (const listener of listeners) listener();
+    },
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+  };
+}
+
 export function ModalProvider({ children }: { children: ReactNode }) {
   useInjectModalStyles();
-  const [stack, setStack] = useState<ModalEntry[]>([]);
+  const [store] = useState(createModalStore);
+  const { stack, exiting } = useSyncExternalStore(store.subscribe, store.get, store.get);
   // Ids past their enter transition (a fresh panel renders once in the enter
   // pose, then is promoted on the next frame so the transition plays).
   const [entered, setEntered] = useState<ReadonlySet<string>>(() => new Set());
-  // Ids currently sliding out. They stay mounted (animating) until removed.
-  const [exiting, setExiting] = useState<ReadonlySet<string>>(() => new Set());
   const seq = useRef(0);
 
-  // Refs mirror the latest state so the imperative API can read/guard
-  // synchronously without re-creating callbacks on every stack change.
-  const stackRef = useRef<ModalEntry[]>([]);
-  stackRef.current = stack;
-  const exitingRef = useRef<Set<string>>(new Set());
-
   // Begin a panel's exit; it's actually removed once the slide-out finishes.
-  const closeModal = useCallback((id: string) => {
-    if (exitingRef.current.has(id)) return; // already closing
-    if (!stackRef.current.some((m) => m.id === id)) return;
-    exitingRef.current.add(id);
-    setExiting(new Set(exitingRef.current));
-    stackRef.current.find((m) => m.id === id)?.opts.onClose?.();
-    window.setTimeout(() => {
-      exitingRef.current.delete(id);
-      setExiting(new Set(exitingRef.current));
-      setStack((prev) => prev.filter((m) => m.id !== id));
-      setEntered((prev) => {
-        if (!prev.has(id)) return prev;
-        const next = new Set(prev);
-        next.delete(id);
-        return next;
-      });
-    }, EXIT_MS);
-  }, []);
+  const closeModal = useCallback(
+    (id: string) => {
+      const current = store.get();
+      const entry = current.stack.find((m) => m.id === id);
+      if (!entry || current.exiting.has(id)) return;
+      store.set({ stack: current.stack, exiting: new Set(current.exiting).add(id) });
+      entry.opts.onClose?.();
+      window.setTimeout(() => {
+        const latest = store.get();
+        const exitingNow = new Set(latest.exiting);
+        exitingNow.delete(id);
+        store.set({ stack: latest.stack.filter((m) => m.id !== id), exiting: exitingNow });
+        setEntered((prev) => {
+          if (!prev.has(id)) return prev;
+          const next = new Set(prev);
+          next.delete(id);
+          return next;
+        });
+      }, EXIT_MS);
+    },
+    [store],
+  );
 
-  const openModal = useCallback((content: ModalContent, opts: ModalOptions = {}) => {
-    seq.current += 1;
-    const id = `modal-${seq.current}`;
-    setStack((prev) => [...prev, { id, content, opts }]);
-    return id;
-  }, []);
+  const openModal = useCallback(
+    (content: ModalContent, opts: ModalOptions = {}) => {
+      seq.current += 1;
+      const id = `modal-${seq.current}`;
+      const current = store.get();
+      store.set({ ...current, stack: [...current.stack, { id, content, opts }] });
+      return id;
+    },
+    [store],
+  );
 
   const closeActive = useCallback(() => {
-    const live = stackRef.current.filter((m) => !exitingRef.current.has(m.id));
+    const { stack: all, exiting: closing } = store.get();
+    const live = all.filter((m) => !closing.has(m.id));
     const top = live[live.length - 1];
     if (top) closeModal(top.id);
-  }, [closeModal]);
+  }, [store, closeModal]);
 
   const closeAll = useCallback(() => {
-    for (const m of stackRef.current) closeModal(m.id);
-  }, [closeModal]);
+    for (const m of store.get().stack) closeModal(m.id);
+  }, [store, closeModal]);
 
   // Promote freshly opened panels to "entered" on the next frame so the enter
   // transition plays from the enter pose to the resting transform.
   useEffect(() => {
     const pending = stack
-      .filter((m) => !entered.has(m.id) && !exitingRef.current.has(m.id))
+      .filter((m) => !entered.has(m.id) && !exiting.has(m.id))
       .map((m) => m.id);
     if (pending.length === 0) return;
     const raf = requestAnimationFrame(() => {
@@ -172,14 +201,16 @@ export function ModalProvider({ children }: { children: ReactNode }) {
       });
     });
     return () => cancelAnimationFrame(raf);
-  }, [stack, entered]);
+  }, [stack, exiting, entered]);
 
-  // ESC closes the active (topmost live) modal when dismissable.
+  // ESC closes the active (topmost live) modal when dismissable, unless
+  // something inside (an open dropdown, a field) already handled it.
   useEffect(() => {
     if (stack.length === 0) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      const live = stack.filter((m) => !exiting.has(m.id));
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      const current = store.get();
+      const live = current.stack.filter((m) => !current.exiting.has(m.id));
       const top = live[live.length - 1];
       if (top && top.opts.dismissable !== false) {
         e.preventDefault();
@@ -188,7 +219,7 @@ export function ModalProvider({ children }: { children: ReactNode }) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [stack, exiting, closeModal]);
+  }, [store, stack.length, closeModal]);
 
   // Lock body scroll while any modal is open.
   useEffect(() => {

@@ -5,6 +5,15 @@
   "exports": {
     ".": "./src/index.ts"
   },
+  "scripts": {
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@testing-library/jest-dom": "^6.6.3",
+    "@testing-library/react": "^16.1.0",
+    "jsdom": "^25.0.1",
+    "vitest": "^3.0.0"
+  },
   "peerDependencies": {
     "lucide-react": "^0.544.0",
     "radix-ui": "^1.4.3",
