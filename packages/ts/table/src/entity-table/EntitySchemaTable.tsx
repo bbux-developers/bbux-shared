@@ -16,7 +16,6 @@ import {
   GripVertical,
   Loader2,
   MoreHorizontal,
-  Plus,
   Search,
   X,
 } from 'lucide-react';
@@ -2010,8 +2009,7 @@ function GroupFragment({
                       container's inline size (the parent declares
                       container-type: inline-size). Without this, the
                       chevron + label disappear off-screen on horizontal
-                      scroll and the trailing + button is unreachable
-                      without scrolling all the way to the right.
+                      scroll.
                     */}
           <div
             className={cn(
@@ -2046,15 +2044,6 @@ function GroupFragment({
               {count}
             </span>
             <div className="ml-1 h-px flex-1 bg-border" />
-            <button
-              type="button"
-              disabled
-              title="New — Phase 1 writes back to Simpro"
-              className="inline-flex size-5 items-center justify-center rounded text-text-muted transition-colors hover:bg-surface-3 hover:text-text disabled:opacity-50 disabled:hover:bg-transparent disabled:hover:text-text-muted"
-              aria-label="New in group"
-            >
-              <Plus className="size-3.5" />
-            </button>
           </div>
         </td>
       </tr>
