@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 import {
   collectionBinding,
   entriesFromResponse,
@@ -8,11 +8,12 @@ import {
   entryText,
   entryTitle,
   isEntryRef,
+  roleField,
   selectEntries,
   type Entry,
 } from './collections';
-import { entryPath, routeForDefinition, useCollectionRoutes } from './routes';
-import type { CollectionBinding, ImageValue, LinkValue } from './types';
+import { entryPath, routeForDefinition, useCollectionRoutes, type CollectionRoute } from './routes';
+import type { CollectionBinding, EntryRef, ImageValue, LinkValue } from './types';
 
 export interface FetchEntriesOptions {
   /** Origin to read from; defaults to same-origin (the site's `/_bbux/*` proxy). */
@@ -65,18 +66,19 @@ function prerendered(binding: Pick<CollectionBinding, 'definition' | 'orderBy'>)
 interface Slot {
   entries: Entry[] | null;
   status: 'idle' | 'loading' | 'done';
+  version: number;
   listeners: Set<() => void>;
 }
 
 const slots = new Map<string, Slot>();
-const NONE: Slot = { entries: [], status: 'done', listeners: new Set() };
+const NONE: Slot = { entries: [], status: 'done', version: 0, listeners: new Set() };
 
 function slot(binding: CollectionBinding | null): Slot {
   if (!binding) return NONE;
   const key = entriesQuery(binding);
   let s = slots.get(key);
   if (!s) {
-    s = { entries: prerendered(binding), status: 'idle', listeners: new Set() };
+    s = { entries: prerendered(binding), status: 'idle', version: 0, listeners: new Set() };
     slots.set(key, s);
   }
   return s;
@@ -88,6 +90,7 @@ function load(binding: CollectionBinding | null, baseUrl?: string): void {
   s.status = 'loading';
   fetchEntries(binding, { baseUrl }).then((entries) => {
     s.status = 'done';
+    s.version += 1;
     if (entries) s.entries = entries;
     else if (!s.entries) s.entries = [];
     for (const l of s.listeners) l();
@@ -186,6 +189,55 @@ export function useLinkHref(link: LinkValue | null | undefined): string {
   if (!ref || !route) return link.href;
   const entry = entries.find((e) => e.id === ref.id);
   return (entry && entryPath(route, entry)) || link.href;
+}
+
+function idRoute(route: CollectionRoute): boolean {
+  return roleField(route.binding, route.param) === 'id';
+}
+
+export function entryPathKey(ref: EntryRef): string {
+  return `${ref.definition}:${ref.id}`;
+}
+
+export function useEntryPaths(refs: readonly EntryRef[], { baseUrl }: { baseUrl?: string } = {}): ReadonlyMap<string, string> {
+  const { routes } = useCollectionRoutes({ baseUrl });
+  const refsKey = refs.map(entryPathKey).join(',');
+  const needed = useMemo(() => {
+    const out = new Map<string, CollectionBinding>();
+    for (const ref of refs) {
+      const route = routeForDefinition(routes, ref.definition);
+      if (route && !idRoute(route)) out.set(entriesQuery(route.binding), route.binding);
+    }
+    return out;
+  }, [routes, refsKey]);
+  const neededKey = [...needed.keys()].join('|');
+  const bindings = useMemo(() => [...needed.values()], [neededKey]);
+  const subscribe = useCallback(
+    (cb: () => void) => {
+      const watched = bindings.map(slot);
+      for (const s of watched) s.listeners.add(cb);
+      return () => {
+        for (const s of watched) s.listeners.delete(cb);
+      };
+    },
+    [bindings],
+  );
+  const versions = () => bindings.map((b) => slot(b).version).join(',');
+  const version = useSyncExternalStore(subscribe, versions, versions);
+  useEffect(() => {
+    for (const b of bindings) load(b, baseUrl);
+  }, [bindings, baseUrl]);
+  return useMemo(() => {
+    const paths = new Map<string, string>();
+    for (const ref of refs) {
+      const route = routeForDefinition(routes, ref.definition);
+      if (!route) continue;
+      const entry = idRoute(route) ? { id: ref.id } : slot(route.binding).entries?.find((e) => e.id === ref.id);
+      const path = entry ? entryPath(route, entry) : null;
+      if (path) paths.set(entryPathKey(ref), path);
+    }
+    return paths;
+  }, [refsKey, routes, version]);
 }
 
 /** Tests only: forget every loaded entry list. */

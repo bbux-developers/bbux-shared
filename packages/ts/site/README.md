@@ -79,6 +79,9 @@ export const registry = createRegistry([
   renders it for you. See "Collections".
 - `renderBlocks(blocks, registry, entry?)` — the same rendering, for previews/prerender
   and the site's hardcoded fallback.
+- `eventsListBlock`, `defineEventsListBlock({ type?, label?, defaults?,
+  component?, baseUrl?, locale? })`, `useEvents`, `useEventItems`,
+  `eventWhen` — see "Events list".
 - `useBlockPosition()`, `<BlockPositionProvider value>` and the `BlockPosition`
   / `BlockNeighbour` types — see "Block position".
 - `isPreviewMode()`, `serializeRegistry(registry)`, `serializeBlocks(blocks)`,
@@ -175,6 +178,40 @@ defineBlock({
   order, skipping any no longer published. `pick: false` on the field hides
   the choice; `maxLimit` offers "Show at most". `selectEntries(entries,
   source)` is the pure version.
+
+### Events list
+
+A ready-made block that lists the account's published events. Register it
+like any block; pass `component` to render the items in the site's own style
+(the default view is unstyled markup with `bbux-events*` class names).
+
+```tsx
+import { createRegistry, defineEventsListBlock, eventsListBlock } from '@bbux/site';
+
+const registry = createRegistry([...siteBlocks, eventsListBlock]);
+const WhatsOn = defineEventsListBlock({
+  type: 'WhatsOn',
+  defaults: { heading: "What's on", count: 3 },
+  component: ({ heading, events }) => <Cards title={heading} cards={events} />,
+});
+```
+
+- Fields: `heading`, `count` (how many, 1–50), `includePast` (upcoming first,
+  then the most recent past ones), `tag` (a tag's name; empty = every event)
+  and `showCalendarLink` ("Add to calendar", never on past events).
+- Reads `GET /_bbux/events?limit=<n>[&past=true][&tag=<name>]` →
+  `{ events: [{ id, definition, title, startsAt, endsAt?, allDay, timeZone?,
+  where?, onlineUrl?, summary?, tags, past, calendar }] }`: published events
+  the domain may read, upcoming by start time. `useEvents(query)` shares one
+  read per query per page load; a prerender may inline it as
+  `<script type="application/json" id="bbux-events-<query>">`
+  (`prerenderedEventsId(query)`).
+- `useEventItems(query, { baseUrl?, locale? })` adds `href` (the event's page
+  when a template page is bound to its definition, else `''`), `when` (formatted
+  in the event's own time zone; all-day events without a time) and
+  `calendarHref` (`/_bbux/events/<id>.ics`). `useEntryPaths(refs)` is the
+  general version: entry `{ definition, id }` refs → their page paths, keyed
+  by `entryPathKey(ref)`.
 
 ## Block position
 
