@@ -24,6 +24,7 @@ packages/
     devlogin/  — local-only "Continue as <seeded user>" sign-in
     secretbox/ — AES-256-GCM seal/open with a SHA-256-derived key
     siteproxy/ — /_bbux/* → bbux-cms for a site on its own Fly app (keeps Host, strips like the runner)
+    siteredirects/ — a site's bbux redirects (/_bbux/redirects, cached per host) for a site on its own Fly app
 ```
 
 Each `packages/go/<name>` is its **own Go module**
@@ -60,6 +61,9 @@ h := health.New(health.WithCheck("db", db.PingContext)); mux.Handle("/health", h
 // devlogin: only built when DEV_LOGIN=true, not on Fly, and the allow-list is set
 // siteproxy: a prod site on its own Fly app answers /_bbux/* (public read + site editor) like the runner
 bbux, err := siteproxy.New(siteproxy.DefaultCMSURL); mux.Handle(siteproxy.Prefix, bbux)
+
+// siteredirects: the redirects set in bbux (Website → Redirects); the runner serves them on staging
+redirects, err := siteredirects.New(siteproxy.DefaultCMSURL); handler := redirects.Middleware(site)
 
 if dl, err := devlogin.New(devlogin.Config{Lookup: findUser, SignIn: devlogin.SuperTokensSignIn(linkUser)}); err == nil { dl.Register(mux) }
 
