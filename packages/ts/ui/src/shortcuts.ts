@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useModals } from './modal-context';
+import { useActiveModalId } from './modal-context';
 
 export function isTyping(e: KeyboardEvent): boolean {
   const t = e.target as HTMLElement | null;
@@ -26,7 +26,7 @@ function overlayOpen(): boolean {
 }
 
 export function usePageShortcuts(bindings: Record<string, ShortcutHandler>) {
-  const { activeId } = useModals();
+  const activeId = useActiveModalId();
   const ref = useRef(bindings);
   ref.current = bindings;
   useEffect(() => {
@@ -44,7 +44,7 @@ export function usePageShortcuts(bindings: Record<string, ShortcutHandler>) {
 }
 
 export function usePanelShortcuts(modalId: string, bindings: Record<string, ShortcutHandler>) {
-  const { activeId } = useModals();
+  const activeId = useActiveModalId();
   const ref = useRef(bindings);
   ref.current = bindings;
   useEffect(() => {
@@ -65,7 +65,7 @@ export function useRowChords(
   actions: Record<string, ((index: number) => void) | false>,
   modalId?: string,
 ) {
-  const { activeId } = useModals();
+  const activeId = useActiveModalId();
   const [armed, setArmed] = useState<string | null>(null);
   const ref = useRef(actions);
   ref.current = actions;
@@ -105,7 +105,7 @@ export function useRowChords(
 }
 
 export function useSubmitShortcut(onSubmit: () => void, enabled = true, modalId?: string) {
-  const { activeId } = useModals();
+  const activeId = useActiveModalId();
   const scoped = modalId === undefined || activeId === modalId;
   useEffect(() => {
     if (!enabled || !scoped) return;

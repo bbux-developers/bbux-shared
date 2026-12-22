@@ -368,3 +368,7 @@ export function useModals(): ModalContextValue {
   if (!ctx) throw new Error('useModals must be used within <ModalProvider>');
   return ctx;
 }
+
+export function useActiveModalId(): string | null {
+  return useContext(ModalContext)?.activeId ?? null;
+}

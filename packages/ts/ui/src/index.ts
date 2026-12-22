@@ -17,6 +17,7 @@ export {
   type ModalOptions,
   ModalPanel,
   ModalProvider,
+  useActiveModalId,
   useModals,
 } from './modal-context';
 export * from './alert';
