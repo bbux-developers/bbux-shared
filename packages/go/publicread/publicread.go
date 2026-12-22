@@ -49,6 +49,13 @@ func SetClient(h http.Header, key, host, ip string, now time.Time) {
 	h.Set(HeaderClientSig, SignClient(key, host, ip, now))
 }
 
+func NormalizeHost(host string) string {
+	if h, _, err := net.SplitHostPort(host); err == nil {
+		host = h
+	}
+	return strings.TrimSuffix(strings.ToLower(strings.TrimSpace(host)), ".")
+}
+
 func RemoteIP(r *http.Request) string {
 	if ip := strings.TrimSpace(r.Header.Get("Fly-Client-IP")); ip != "" {
 		return ip

@@ -91,3 +91,11 @@ func TestRemoteIP(t *testing.T) {
 		t.Fatalf("RemoteIP with Fly-Client-IP = %q", got)
 	}
 }
+
+func TestNormalizeHost(t *testing.T) {
+	for in, want := range map[string]string{"PSP.Example:443": "psp.example", "psp.example.": "psp.example", " a.b ": "a.b"} {
+		if got := NormalizeHost(in); got != want {
+			t.Errorf("NormalizeHost(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
