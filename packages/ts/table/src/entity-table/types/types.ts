@@ -22,6 +22,8 @@ export interface RowActionsConfig<T> {
    *  the multi-row path; single-row delete still uses `onDelete`. Lets consumers
    *  batch a delete into one request (e.g. a single bulk-delete mutation). */
   onBulkDelete?: (rows: T[]) => Promise<void>;
+  /** Called with the selected rows whenever the selection changes. */
+  onSelectionChange?: (rows: T[]) => void;
   /** Per-row gate for Delete (e.g. hide on base definitions). Default: allowed. */
   canDelete?: (row: T) => boolean;
   /** When set, a "Set status" submenu of these options is shown. */

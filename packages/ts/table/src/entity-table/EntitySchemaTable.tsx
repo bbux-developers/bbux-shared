@@ -779,6 +779,11 @@ export function EntitySchemaTable<T>({
     [orderedRows, rowKey, selectedIds],
   );
 
+  const onSelectionChange = rowActions?.onSelectionChange;
+  useEffect(() => {
+    onSelectionChange?.(selectedRows);
+  }, [onSelectionChange, selectedRows]);
+
   // Open the actions menu for the current selection (the floating bar's Actions
   // button), clearing the selection after a run.
   const openBulkMenu = useCallback(
