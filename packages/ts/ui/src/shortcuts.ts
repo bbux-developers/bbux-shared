@@ -8,7 +8,8 @@ export function isTyping(e: KeyboardEvent): boolean {
     t instanceof HTMLInputElement ||
     t instanceof HTMLTextAreaElement ||
     t instanceof HTMLSelectElement ||
-    t.isContentEditable
+    t.isContentEditable ||
+    !!t.closest?.('[cmdk-root]')
   );
 }
 
@@ -41,6 +42,45 @@ export function usePageShortcuts(bindings: Record<string, ShortcutHandler>) {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [activeId]);
+}
+
+export interface KeyShortcutOptions {
+  modalId?: string;
+  anyModal?: boolean;
+  whileTyping?: boolean;
+  whileOverlay?: boolean;
+}
+
+function combo(e: KeyboardEvent, shift: boolean): string {
+  return `${e.metaKey || e.ctrlKey ? 'mod+' : ''}${e.altKey ? 'alt+' : ''}${shift ? 'shift+' : ''}${e.key.toLowerCase()}`;
+}
+
+function pickCombo(bindings: Record<string, ShortcutHandler>, e: KeyboardEvent): ShortcutHandler {
+  const exact = combo(e, e.shiftKey);
+  if (exact in bindings) return bindings[exact];
+  return e.shiftKey ? bindings[combo(e, false)] : undefined;
+}
+
+export function useKeyShortcuts(
+  bindings: Record<string, ShortcutHandler>,
+  { modalId, anyModal = false, whileTyping = false, whileOverlay = false }: KeyShortcutOptions = {},
+) {
+  const activeId = useActiveModalId();
+  const ref = useRef(bindings);
+  ref.current = bindings;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!anyModal && (activeId ?? undefined) !== modalId) return;
+      if (!whileTyping && isTyping(e)) return;
+      if (!whileOverlay && overlayOpen()) return;
+      const fn = pickCombo(ref.current, e);
+      if (!fn) return;
+      e.preventDefault();
+      fn();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [activeId, modalId, anyModal, whileTyping, whileOverlay]);
 }
 
 export function usePanelShortcuts(modalId: string, bindings: Record<string, ShortcutHandler>) {
