@@ -52,3 +52,4 @@ export * from './tabs';
 export * from './textarea';
 export * from './time-field';
 export * from './toggle';
+export * from './clipboard';
