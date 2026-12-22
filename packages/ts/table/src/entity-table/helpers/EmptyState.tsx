@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { cn } from '../../cn';
+import { cn } from '@bbux/ui';
 
 // EmptyState per DESIGN.md: icon, title, one-sentence description, one CTA.
 // Nothing more. The Linear reference in docs/design-references/empty-states/

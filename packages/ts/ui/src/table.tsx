@@ -28,10 +28,7 @@ function Table({
         // reliable on individual <th>/<td> cells. Under Tailwind
         // preflight's default `border-collapse: collapse`, sticky
         // cells render inconsistently across browsers (Safari
-        // outright ignores it on body cells). We never use real CSS
-        // borders on cells anyway — the entity-list table draws its
-        // visual rules with inset box-shadows — so collapse vs.
-        // separate is a free swap visually.
+        // outright ignores it on body cells).
         className={cn('w-full caption-bottom border-separate border-spacing-0 text-sm', className)}
         {...props}
       />
@@ -94,11 +91,6 @@ function TableCell({ className, ...props }: React.ComponentProps<'td'>) {
     <td
       data-slot="table-cell"
       className={cn(
-        // overflow-hidden + text-ellipsis keeps nowrap content
-        // inside its column and shows … for truncated text under
-        // table-layout: fixed (resizable columns). In auto layout
-        // neither has a visible effect because cells auto-size
-        // to content.
         'overflow-hidden p-2 align-middle text-ellipsis whitespace-nowrap [&:has([role=checkbox])]:pr-0 [&>[role=checkbox]]:translate-y-[2px]',
         className,
       )}

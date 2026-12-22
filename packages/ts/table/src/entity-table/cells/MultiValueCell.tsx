@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
-import { Badge } from '../../badge';
-import { TableCell } from '../../table';
+import { Badge } from '@bbux/ui';
+import { TableCell } from '@bbux/ui';
 
 // MultiValueCell renders an M2M / multi-value array (e.g. a user's roles, tags)
 // as a row of neutral chips. A scalar value renders as a single chip; an empty

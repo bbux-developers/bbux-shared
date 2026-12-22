@@ -6,7 +6,7 @@ import { CircleDot } from 'lucide-react';
 import type { ReactElement } from 'react';
 import { describe, expect, it } from 'vitest';
 import { applyClientColors, datumColorForSliceValue, sliceOptionFor } from '../chart-view';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '../dropdown-menu';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@bbux/ui';
 import { FilterPopover } from '../filter-popover';
 
 // Coloured filter options: a `FilterValue.color` token should

@@ -7,16 +7,16 @@ import {
   toggleColumn,
 } from '@bbux/types';
 import { ArrowDownUp } from 'lucide-react';
-import { Button } from './button';
-import { cn } from './cn';
+import { Button } from '@bbux/ui';
+import { cn } from '@bbux/ui';
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from './select';
-import { Separator } from './separator';
+} from '@bbux/ui';
+import { Separator } from '@bbux/ui';
 import type { TableColumn, TableSort } from './types';
 
 // Display-options popover BODY.

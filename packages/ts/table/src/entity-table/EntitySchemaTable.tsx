@@ -36,9 +36,9 @@ import { useNavigate, useOutletContext } from 'react-router-dom';
 import { RelativeTime } from './helpers/RelativeTime';
 import { Banner } from './helpers/Banner';
 import { EmptyState } from './helpers/EmptyState';
-import { Button } from '../button';
-import { Checkbox } from '../checkbox';
-import { Skeleton } from '../skeleton';
+import { Button } from '@bbux/ui';
+import { Checkbox } from '@bbux/ui';
+import { Skeleton } from '@bbux/ui';
 import {
   Table,
   TableBody,
@@ -46,9 +46,9 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from '../table';
+} from '@bbux/ui';
 import type { CellProps } from './cells';
-import { cn } from '../cn';
+import { cn } from '@bbux/ui';
 import {
   getPath,
   groupingPath,

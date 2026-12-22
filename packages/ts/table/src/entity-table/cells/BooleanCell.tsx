@@ -1,6 +1,6 @@
 import { Check, X } from 'lucide-react';
-import { TableCell } from '../../table';
-import { cn } from '../../cn';
+import { TableCell } from '@bbux/ui';
+import { cn } from '@bbux/ui';
 import type { CellProps } from './index';
 
 // BooleanCell — a boolean column (type "bool") rendered as an icon, not the raw

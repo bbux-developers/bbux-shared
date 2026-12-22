@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
-import { TableCell } from '../../table';
-import { cn } from '../../cn';
+import { TableCell } from '@bbux/ui';
+import { cn } from '@bbux/ui';
 
 // RefLinkCell renders edge-object values (single or array) as
 // react-router <Link>s into the related entity's detail page. Used

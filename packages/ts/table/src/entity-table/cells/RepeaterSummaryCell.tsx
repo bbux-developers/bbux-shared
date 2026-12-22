@@ -1,6 +1,6 @@
 import { Layers } from 'lucide-react';
-import { TableCell } from '../../table';
-import { cn } from '../../cn';
+import { TableCell } from '@bbux/ui';
+import { cn } from '@bbux/ui';
 import type { CellProps } from './index';
 
 // RepeaterSummaryCell — a repeater column (type "repeater-summary", cms-design/18)

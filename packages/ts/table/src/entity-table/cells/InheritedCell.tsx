@@ -1,7 +1,7 @@
 import { Lock } from 'lucide-react';
 import type { CSSProperties } from 'react';
-import { Badge } from '../../badge';
-import { TableCell } from '../../table';
+import { Badge } from '@bbux/ui';
+import { TableCell } from '@bbux/ui';
 
 // InheritedCell renders the read-only `inherited` flag on reference entities:
 // an "Inherited" badge (with a lock) when the row belongs to a parent account

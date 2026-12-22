@@ -53,7 +53,7 @@ import {
 } from 'lucide-react';
 import type { ComponentType, CSSProperties, ReactElement, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { TableCell } from '../table';
+import { TableCell } from '@bbux/ui';
 import { type CellProps, CELL_REGISTRY, TextCell } from './cells';
 import { RefLinkCell } from './cells/RefLinkCell';
 import type { FilterField, FilterValue } from '@bbux/types';

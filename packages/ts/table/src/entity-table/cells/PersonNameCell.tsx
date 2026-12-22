@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
-import { TableCell } from '../../table';
-import { cn } from '../../cn';
+import { TableCell } from '@bbux/ui';
+import { cn } from '@bbux/ui';
 
 // Person reference (Contact, Employee, Contractor) rendered as
 // "Given Family". Both names are optional in Simpro — falls back

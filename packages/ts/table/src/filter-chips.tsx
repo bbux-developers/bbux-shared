@@ -3,9 +3,9 @@ import type { ActiveFilters, FilterField, FilterValue } from '@bbux/types';
 import { clearFilterKey } from '@bbux/types';
 import { Plus, X } from 'lucide-react';
 import { useState } from 'react';
-import { Button } from './button';
-import { cn } from './cn';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from './dropdown-menu';
+import { Button } from '@bbux/ui';
+import { cn } from '@bbux/ui';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@bbux/ui';
 import { FilterMenuItems } from './filter-popover';
 
 // Row of active filter chips. Each chip reads "<Field> is <value(s)> ×"

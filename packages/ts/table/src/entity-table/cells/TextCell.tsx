@@ -1,7 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { TableCell } from '../../table';
-import { cn } from '../../cn';
+import { TableCell } from '@bbux/ui';
+import { cn } from '@bbux/ui';
 
 // Plain text cell — the catch-all renderer. Default for column.type
 // "text" and the fallback when an unknown type slips through.

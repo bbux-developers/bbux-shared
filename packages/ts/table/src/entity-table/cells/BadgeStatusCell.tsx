@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { TableCell } from '../../table';
+import { TableCell } from '@bbux/ui';
 import { StatusBadge } from '../StatusBadge';
 
 // Status / enum / bool column rendered as a coloured badge. The

@@ -14,7 +14,7 @@ import {
 import { Fragment, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { ConfirmDeleteModal } from './helpers/ConfirmDeleteModal';
-import { Button } from '../button';
+import { Button } from '@bbux/ui';
 import {
   Command,
   CommandEmpty,
@@ -23,10 +23,10 @@ import {
   CommandItem,
   CommandList,
   CommandSeparator,
-} from '../command';
+} from '@bbux/ui';
 import { Kbd, KbdGroup } from '@bbux/ui';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@bbux/ui';
-import { cn } from '../cn';
+import { cn } from '@bbux/ui';
 import { resolveFilterColor, resolveIcon } from './SchemaRender';
 import type { RowActionsConfig } from './types/types';
 

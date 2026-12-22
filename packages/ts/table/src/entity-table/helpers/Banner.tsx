@@ -1,8 +1,8 @@
 import { cva, type VariantProps } from 'class-variance-authority';
 import { AlertCircle, CheckCircle2, Info, X } from 'lucide-react';
 import type { HTMLAttributes, ReactNode } from 'react';
-import { Button } from '../../button';
-import { cn } from '../../cn';
+import { Button } from '@bbux/ui';
+import { cn } from '@bbux/ui';
 
 // Page-level banner per DESIGN.md §Errors: "Page-level errors at the top of
 // the content area as a dismissible banner." Variants share the Badge ink

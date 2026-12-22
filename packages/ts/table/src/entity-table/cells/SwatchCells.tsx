@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
-import { TableCell } from '../../table';
-import { cn } from '../../cn';
+import { TableCell } from '@bbux/ui';
+import { cn } from '@bbux/ui';
 import { resolveFilterColor, resolveIcon } from '../SchemaRender';
 
 interface CellProps {

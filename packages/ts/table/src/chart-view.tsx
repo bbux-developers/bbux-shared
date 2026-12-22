@@ -7,16 +7,16 @@ import {
   ChartContainer,
   ChartTooltip,
   ChartTooltipContent,
-} from './chart';
-import { cn } from './cn';
-import { Input } from './input';
+} from '@bbux/ui';
+import { cn } from '@bbux/ui';
+import { Input } from '@bbux/ui';
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from './select';
+} from '@bbux/ui';
 import type { TableColumn } from './types';
 import { resolveFilterColor } from './entity-table/SchemaRender';
 

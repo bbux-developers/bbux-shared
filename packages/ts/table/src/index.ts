@@ -71,10 +71,10 @@ export {
   DropdownMenuSub,
   DropdownMenuSubTrigger,
   DropdownMenuSubContent,
-} from './dropdown-menu';
-export { Button, buttonVariants } from './button';
-export { Separator } from './separator';
-export { Input } from './input';
+} from '@bbux/ui';
+export { Button, buttonVariants } from '@bbux/ui';
+export { Separator } from '@bbux/ui';
+export { Input } from '@bbux/ui';
 export {
   Select,
   SelectContent,
@@ -86,4 +86,4 @@ export {
   SelectSeparator,
   SelectTrigger,
   SelectValue,
-} from './select';
+} from '@bbux/ui';

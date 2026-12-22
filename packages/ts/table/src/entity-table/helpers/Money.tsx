@@ -1,5 +1,5 @@
 import type { HTMLAttributes } from 'react';
-import { cn } from '../../cn';
+import { cn } from '@bbux/ui';
 
 // Money renders a number as a currency string via Intl.NumberFormat.
 // Defaults: AUD (CLAUDE.md says single-business trades, AU). Pass

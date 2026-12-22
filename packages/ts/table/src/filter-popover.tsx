@@ -10,14 +10,14 @@ import { clearFilterKey, getTextFilter, setTextFilter, toggleFilterValue } from 
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { Loader2, Search } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { cn } from './cn';
+import { cn } from '@bbux/ui';
 import {
   DropdownMenuCheckboxItem,
   DropdownMenuSeparator,
   DropdownMenuSub,
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
-} from './dropdown-menu';
+} from '@bbux/ui';
 import { fetchDistinctPage } from './distinct';
 import { resolveFilterColor } from './entity-table/SchemaRender';
 

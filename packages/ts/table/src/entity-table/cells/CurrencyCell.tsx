@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import { Money } from '../helpers/Money';
-import { TableCell } from '../../table';
-import { cn } from '../../cn';
+import { TableCell } from '@bbux/ui';
+import { cn } from '@bbux/ui';
 
 // Currency amount, right-aligned, tabular nums. Wraps the shared
 // `Money` formatter (en-AU / AUD by default per CLAUDE.md). When

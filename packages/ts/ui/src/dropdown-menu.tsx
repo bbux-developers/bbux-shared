@@ -1,16 +1,10 @@
 'use client';
 
+import * as React from 'react';
 import { CheckIcon, ChevronRightIcon, CircleIcon } from 'lucide-react';
 import { DropdownMenu as DropdownMenuPrimitive } from 'radix-ui';
-import * as React from 'react';
 
 import { cn } from './cn';
-
-// shadcn/ui DropdownMenu (radix-ui variant), copied verbatim from bbux
-// (apps/web/src/components/ui/dropdown-menu.tsx) into @bbux/table so the
-// package is self-contained. Only the cn import path is rewired
-// (@/lib/utils → ./cn). Tokens (bg-popover / text-popover-foreground /
-// bg-accent / border / ...) are supplied by the consumer's Tailwind.
 
 function DropdownMenu({ ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Root>) {
   return <DropdownMenuPrimitive.Root data-slot="dropdown-menu" {...props} />;

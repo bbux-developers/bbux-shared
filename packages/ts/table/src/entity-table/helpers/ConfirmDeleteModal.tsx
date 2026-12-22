@@ -1,8 +1,8 @@
 import { Kbd, ModalPanel } from '@bbux/ui';
 import { Check, Copy, Loader2 } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
-import { Button } from '../../button';
-import { Input } from '../../input';
+import { Button } from '@bbux/ui';
+import { Input } from '@bbux/ui';
 
 // Display-only shortcut labels; the actual key listeners below are hardcoded.
 const SHORTCUT_SUBMIT = { modifier: '⌘', key: '↵' };

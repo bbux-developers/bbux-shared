@@ -1,4 +1,4 @@
-import { Badge } from '../badge';
+import { Badge } from '@bbux/ui';
 import { statusVariant } from './status';
 
 // The list's status chip. The status → colour mapping lives in `./status` so

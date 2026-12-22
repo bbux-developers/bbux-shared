@@ -1,6 +1,6 @@
 import type { HTMLAttributes } from 'react';
 import { useEffect, useState } from 'react';
-import { cn } from '../../cn';
+import { cn } from '@bbux/ui';
 
 // RelativeTime renders "just now", "2 min ago", "yesterday" etc. via
 // Intl.RelativeTimeFormat. Ticks every 60s so "2 min ago" becomes "3 min ago"

@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import { RelativeTime } from '../helpers/RelativeTime';
-import { TableCell } from '../../table';
-import { cn } from '../../cn';
+import { TableCell } from '@bbux/ui';
+import { cn } from '@bbux/ui';
 
 // Timestamp shown as "3 hours ago" with the absolute datetime in a
 // hover tooltip. RelativeTime handles formatting + null fallback.
