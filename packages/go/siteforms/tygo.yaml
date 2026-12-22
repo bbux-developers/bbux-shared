@@ -1,0 +1,6 @@
+packages:
+  - path: "github.com/bbux-developers/bbux-shared/packages/go/siteforms"
+    output_path: "../../ts/site/src/generated/siteforms.ts"
+    include_files: ["siteforms.go"]
+    frontmatter: |
+      // Generated from packages/go/siteforms by `make generate-types`.

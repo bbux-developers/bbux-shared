@@ -5,7 +5,7 @@
 .DEFAULT_GOAL := help
 
 .PHONY: help install examples dev build clean package test-ts typecheck-ts \
-        test-go test-go-integration lint-go tidy-go
+        test-go test-go-integration lint-go tidy-go generate-types
 
 help: ## Show available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -31,6 +31,11 @@ test-ts: install ## Vitest for the TS packages (PKG=<name> for one, e.g. PKG=tab
 # narrows to one). Also runs the type-level tests (*.types.test.ts).
 typecheck-ts: install ## Typecheck the TS packages (PKG=<name> for one, e.g. PKG=site)
 	pnpm -r $(if $(PKG),--filter @bbux/$(PKG),--filter './packages/ts/*') --if-present typecheck
+
+TYGO_VERSION ?= v0.2.21
+
+generate-types: ## Regenerate @bbux/site's TS types from the Go wire types (tygo)
+	cd packages/go/siteforms && go run github.com/gzuidhof/tygo@$(TYGO_VERSION) generate --config tygo.yaml
 
 clean: ## Remove all node_modules + build output
 	rm -rf node_modules packages/ts/*/node_modules examples/node_modules examples/dist
