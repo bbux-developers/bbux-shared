@@ -14,8 +14,12 @@
 // Mount it before the site's own middleware so bbux-cms' headers (CSP,
 // framing) reach the browser untouched:
 //
-//	bbux, err := siteproxy.New(os.Getenv("BBUX_CMS_URL")) // "" → error; use siteproxy.DefaultCMSURL
+//	bbux, err := siteproxy.New(os.Getenv("BBUX_CMS_URL"), siteproxy.WithSiteKey(os.Getenv(siteproxy.SiteKeyEnv)))
 //	mux.Handle(siteproxy.Prefix, bbux)
+//
+// With a site key (the deployment's, from its Settings in bbux) the proxy
+// also signs the visitor's IP, so form rate limits and spam checks see the
+// visitor rather than this server. Without one bbux sees this server's IP.
 package siteproxy
 
 import (
@@ -28,19 +32,37 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/bbux-developers/bbux-shared/packages/go/publicread"
 )
 
 const (
 	Prefix        = "/_bbux/"
 	DefaultCMSURL = "https://app.bbux.dev"
+	SiteKeyEnv    = "BBUX_SITE_KEY"
 
 	editPrefix     = Prefix + "edit/"
 	unavailableMsg = "bbux content is unavailable right now: bbux-cms didn't answer. Try again in a moment."
 )
 
+type Option func(*options)
+
+type options struct {
+	siteKey string
+	now     func() time.Time
+}
+
+func WithSiteKey(key string) Option {
+	return func(o *options) { o.siteKey = strings.TrimSpace(key) }
+}
+
 // New returns a handler that proxies every request it gets to upstream (the
 // bbux-cms base URL), keeping the path, query and Host.
-func New(upstream string) (http.Handler, error) {
+func New(upstream string, opts ...Option) (http.Handler, error) {
+	o := options{now: time.Now}
+	for _, opt := range opts {
+		opt(&o)
+	}
 	u, err := url.Parse(upstream)
 	if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
 		return nil, errors.New("the bbux-cms URL must be an http(s) base URL, e.g. " + DefaultCMSURL)
@@ -63,6 +85,7 @@ func New(upstream string) (http.Handler, error) {
 			if !forwardsAuthorization(pr.In.URL.Path) {
 				h.Del("Authorization")
 			}
+			publicread.SetClient(h, o.siteKey, publicread.NormalizeHost(pr.In.Host), publicread.RemoteIP(pr.In), o.now())
 		},
 		Transport: &http.Transport{
 			DialContext:           (&net.Dialer{Timeout: 10 * time.Second, KeepAlive: 30 * time.Second}).DialContext,

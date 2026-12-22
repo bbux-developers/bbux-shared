@@ -6,6 +6,9 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/bbux-developers/bbux-shared/packages/go/publicread"
 )
 
 type seen struct {
@@ -117,5 +120,32 @@ func TestRejectsABadUpstream(t *testing.T) {
 		if _, err := New(u); err == nil {
 			t.Errorf("New(%q) must fail", u)
 		}
+	}
+}
+
+func TestSignsTheVisitorIPWithTheSiteKey(t *testing.T) {
+	srv, got := upstream(t)
+	now := time.Unix(1_800_000_000, 0)
+	h, _ := New(srv.URL, WithSiteKey("site-key"), func(o *options) { o.now = func() time.Time { return now } })
+	r := httptest.NewRequest(http.MethodPost, "https://PSP.example/_bbux/forms/contact", nil)
+	r.Header.Set("Fly-Client-Ip", "203.0.113.9")
+	r.Header.Set(publicread.HeaderClientIP, "6.6.6.6")
+	r.Header.Set(publicread.HeaderClientSig, "forged")
+	serve(t, h, r)
+	ip, sig := got.header.Get(publicread.HeaderClientIP), got.header.Get(publicread.HeaderClientSig)
+	if ip != "203.0.113.9" || !publicread.VerifyClient("site-key", "psp.example", ip, sig, now) {
+		t.Fatalf("upstream saw ip=%q sig=%q", ip, sig)
+	}
+}
+
+func TestWithoutASiteKeyNoVisitorIPIsSent(t *testing.T) {
+	srv, got := upstream(t)
+	h, _ := New(srv.URL)
+	r := httptest.NewRequest(http.MethodPost, "https://psp.example/_bbux/forms/contact", nil)
+	r.Header.Set(publicread.HeaderClientIP, "6.6.6.6")
+	r.Header.Set(publicread.HeaderClientSig, "forged")
+	serve(t, h, r)
+	if got.header.Get(publicread.HeaderClientIP) != "" || got.header.Get(publicread.HeaderClientSig) != "" {
+		t.Fatalf("a visitor-sent IP header reached bbux-cms: %v", got.header)
 	}
 }
