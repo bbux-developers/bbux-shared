@@ -3,7 +3,8 @@
 Reusable React + Go building blocks: a floating-panel modal, UI primitives
 (Kbd, Tooltip), hooks, list filter/table-setting types, an in-memory row
 filter/sort engine, and the Go runtime plumbing every bbux app shares
-(migrations, seed gate, /health, dev sign-in, secret sealing). Public, so any consumer's Docker/CI can install it
+(pgx pool + startup retry, migrations, seed gate, /health, request IDs, JSON
+responses, dev sign-in, secret sealing). Public, so any consumer's Docker/CI can install it
 anonymously (no token/git auth).
 
 ## Layout
@@ -18,9 +19,12 @@ packages/
   go/
     filters/   — Operator semantics + in-memory FilterRows / SortRows
     auth/      — SuperTokens passwordless (magic link + OTP) wiring
+    pgpool/    — pgx pool + wait-for-Postgres retry (2 min budget, 10 s ping timeout; options to tune)
     migrate/   — numbered SQL runner + schema_migrations, baseline adoption
     seed/      — "seed when staging/local dev + empty" gate
     health/    — /health: 503 until MarkReady, then 200 (+ optional checks)
+    reqid/     — W3C traceparent request IDs: middleware, outbound Inject, slog request_id handler
+    httpjson/  — Write / WriteNoStore a JSON response
     devlogin/  — local-only "Continue as <seeded user>" sign-in
     secretbox/ — AES-256-GCM seal/open with a SHA-256-derived key
     siteproxy/ — /_bbux/* → bbux-cms for a site on its own Fly app (keeps Host, strips like the runner)
@@ -48,6 +52,9 @@ go get github.com/bbux-developers/bbux-shared/packages/go/<name>@<commit>
 ## Go packages at a glance
 
 ```go
+// pgpool: connect, retrying while Postgres is still starting (pgpool.Retry wraps any other startup op)
+pool, err := pgpool.Connect(ctx, os.Getenv("DATABASE_URL"), pgpool.WithMinConns(1))
+
 // migrate: apply infra/migrations/*.sql once each (pgx pool: stdlib.OpenDBFromPool(pool))
 res, err := migrate.Up(ctx, db, os.DirFS("infra/migrations"), migrate.Options{Baseline: "0001_baseline.sql"})
 version, err := migrate.LatestVersion(ctx, db) // "0007_add_x.sql"
@@ -66,6 +73,12 @@ bbux, err := siteproxy.New(siteproxy.DefaultCMSURL); mux.Handle(siteproxy.Prefix
 redirects, err := siteredirects.New(siteproxy.DefaultCMSURL); handler := redirects.Middleware(site)
 
 if dl, err := devlogin.New(devlogin.Config{Lookup: findUser, SignIn: devlogin.SuperTokensSignIn(linkUser)}); err == nil { dl.Register(mux) }
+
+// reqid: one request ID per request, carried into logs and outbound calls
+handler = reqid.Middleware(handler); slog.SetDefault(slog.New(reqid.Handler(base))); reqid.Inject(ctx, outReq)
+
+// httpjson: Content-Type + status + encoded body (WriteNoStore adds Cache-Control: no-store)
+httpjson.Write(w, http.StatusOK, v)
 
 // secretbox: seal secrets at rest
 key := secretbox.DeriveKey(os.Getenv("DEPLOY_KEY_SECRET")); sealed, err := secretbox.Encrypt(key, token)
