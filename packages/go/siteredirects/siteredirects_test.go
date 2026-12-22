@@ -121,6 +121,43 @@ func TestCapsTheHostsItCaches(t *testing.T) {
 	}
 }
 
+func TestANewHostStillRedirectsOnceTheCacheIsFull(t *testing.T) {
+	rd, h, _, _, _ := setup(t, list)
+	for i := range maxHosts {
+		get(h, http.MethodGet, "http://bogus"+string(rune('a'+i%26))+string(rune('a'+i/26))+".example/old")
+	}
+	rec := get(h, http.MethodGet, "http://www.site.example/old")
+	if rec.Code != 301 || rec.Header().Get("Location") != "/new" {
+		t.Fatalf("a full cache disabled redirects for a new host: %d %v", rec.Code, rec.Header())
+	}
+	rd.mu.Lock()
+	_, kept := rd.hosts["www.site.example"]
+	_, evicted := rd.hosts["bogusaa.example"]
+	n := len(rd.hosts)
+	rd.mu.Unlock()
+	if !kept || evicted || n != maxHosts {
+		t.Fatalf("kept=%v evicted-oldest=%v n=%d", kept, !evicted, n)
+	}
+}
+
+func TestHostIsNormalised(t *testing.T) {
+	rd, h, _, _, host := setup(t, list)
+	for _, target := range []string{"http://WWW.Site.Example:8080/old", "http://www.site.example./old", "http://www.site.example/old"} {
+		if rec := get(h, http.MethodGet, target); rec.Code != 301 || rec.Header().Get("Location") != "/new" {
+			t.Fatalf("%s = %d %v", target, rec.Code, rec.Header())
+		}
+	}
+	if host.Load() != "www.site.example" {
+		t.Fatalf("fetched with Host %q", host.Load())
+	}
+	rd.mu.Lock()
+	n := len(rd.hosts)
+	rd.mu.Unlock()
+	if n != 1 {
+		t.Fatalf("one site cached as %d hosts", n)
+	}
+}
+
 func TestNewRefusesABadURL(t *testing.T) {
 	for _, u := range []string{"", "app.bbux.dev", "ftp://app.bbux.dev"} {
 		if _, err := New(u); err == nil {

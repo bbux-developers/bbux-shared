@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -95,33 +96,53 @@ func (rd *Redirector) Middleware(next http.Handler) http.Handler {
 }
 
 func (rd *Redirector) Lookup(ctx context.Context, host, path string) (Redirect, bool) {
-	host = strings.ToLower(host)
+	host = normalHost(host)
 	rd.mu.Lock()
 	e, ok := rd.hosts[host]
-	if !ok && len(rd.hosts) >= maxHosts {
-		rd.mu.Unlock()
-		return Redirect{}, false
-	}
-	if !ok {
-		rd.mu.Unlock()
-		rd.refresh(ctx, host)
-		rd.mu.Lock()
-		e = rd.hosts[host]
-	} else if rd.now().Sub(e.fetchedAt) >= rd.ttl && !e.refreshing {
+	if ok && rd.now().Sub(e.fetchedAt) >= rd.ttl && !e.refreshing {
 		e.refreshing = true
 		go rd.refresh(context.WithoutCancel(ctx), host)
 	}
+	rd.mu.Unlock()
+	if !ok {
+		e = rd.refresh(ctx, host)
+	}
+	rd.mu.Lock()
 	r, found := e.byFrom[path]
 	rd.mu.Unlock()
 	return r, found
 }
 
-func (rd *Redirector) refresh(ctx context.Context, host string) {
+func normalHost(host string) string {
+	host = strings.ToLower(strings.TrimSpace(host))
+	if h, _, err := net.SplitHostPort(host); err == nil {
+		host = h
+	}
+	return strings.TrimSuffix(host, ".")
+}
+
+func (rd *Redirector) evictOldest() {
+	var (
+		oldest string
+		at     time.Time
+	)
+	for h, e := range rd.hosts {
+		if oldest == "" || e.fetchedAt.Before(at) {
+			oldest, at = h, e.fetchedAt
+		}
+	}
+	delete(rd.hosts, oldest)
+}
+
+func (rd *Redirector) refresh(ctx context.Context, host string) *entry {
 	list, err := rd.fetch(ctx, host)
 	rd.mu.Lock()
 	defer rd.mu.Unlock()
 	e := rd.hosts[host]
 	if e == nil {
+		if len(rd.hosts) >= maxHosts {
+			rd.evictOldest()
+		}
 		e = &entry{byFrom: map[string]Redirect{}}
 		rd.hosts[host] = e
 	}
@@ -129,7 +150,7 @@ func (rd *Redirector) refresh(ctx context.Context, host string) {
 	if err != nil {
 		slog.WarnContext(ctx, "siteredirects: keeping the last redirects", "host", host, "err", err)
 		e.fetchedAt = rd.now().Add(retryAfter - rd.ttl)
-		return
+		return e
 	}
 	byFrom := make(map[string]Redirect, len(list))
 	for _, r := range list {
@@ -138,6 +159,7 @@ func (rd *Redirector) refresh(ctx context.Context, host string) {
 		}
 	}
 	e.byFrom, e.fetchedAt = byFrom, rd.now()
+	return e
 }
 
 func (rd *Redirector) fetch(ctx context.Context, host string) ([]Redirect, error) {
