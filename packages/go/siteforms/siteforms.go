@@ -60,3 +60,12 @@ type Form struct {
 	Fields    []Field    `json:"fields"`
 	Turnstile *Turnstile `json:"turnstile,omitempty"`
 }
+
+type FormOption struct {
+	Value string `json:"value"`
+	Label string `json:"label"`
+}
+
+type FormList struct {
+	Options []FormOption `json:"options"`
+}

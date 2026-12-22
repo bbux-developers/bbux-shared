@@ -54,3 +54,10 @@ export interface Form {
   fields: Field[];
   turnstile?: Turnstile;
 }
+export interface FormOption {
+  value: string;
+  label: string;
+}
+export interface FormList {
+  options: FormOption[];
+}
