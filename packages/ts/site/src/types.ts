@@ -134,6 +134,8 @@ export interface ChoiceOption {
 export interface ChoiceField extends FieldBase {
   kind: 'choice';
   options: ChoiceOption[];
+  /** A keyless same-origin `/_bbux/...` path answering `{ options: [{ value, label }] }`; the editor offers those instead of `options`. */
+  optionsUrl?: string;
 }
 
 export interface ToggleField extends FieldBase {
