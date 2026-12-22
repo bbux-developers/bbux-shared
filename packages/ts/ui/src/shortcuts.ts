@@ -104,9 +104,11 @@ export function useRowChords(
   return armed;
 }
 
-export function useSubmitShortcut(onSubmit: () => void, enabled = true) {
+export function useSubmitShortcut(onSubmit: () => void, enabled = true, modalId?: string) {
+  const { activeId } = useModals();
+  const scoped = modalId === undefined || activeId === modalId;
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || !scoped) return;
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
         e.preventDefault();

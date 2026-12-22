@@ -2,7 +2,7 @@ import { ModalProvider } from '../modal-context';
 import { fireEvent, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { usePageShortcuts } from '../shortcuts';
+import { usePageShortcuts, useSubmitShortcut } from '../shortcuts';
 
 const wrapper = ({ children }: { children: ReactNode }) => (
   <ModalProvider>{children}</ModalProvider>
@@ -25,5 +25,21 @@ describe('page shortcuts', () => {
     renderHook(() => usePageShortcuts({ r: plain }), { wrapper });
     fireEvent.keyDown(window, { key: 'R', shiftKey: true });
     expect(plain).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('submit shortcut', () => {
+  it('only fires for the active panel when scoped to one', () => {
+    const onSubmit = vi.fn();
+    renderHook(() => useSubmitShortcut(onSubmit, true, 'not-open'), { wrapper });
+    fireEvent.keyDown(window, { key: 'Enter', metaKey: true });
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it('fires anywhere when not scoped', () => {
+    const onSubmit = vi.fn();
+    renderHook(() => useSubmitShortcut(onSubmit), { wrapper });
+    fireEvent.keyDown(window, { key: 'Enter', ctrlKey: true });
+    expect(onSubmit).toHaveBeenCalledOnce();
   });
 });
