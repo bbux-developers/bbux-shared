@@ -743,3 +743,47 @@
 .table-progress-bar {
   animation: progress-slide 1.1s ease-in-out infinite !important;
 }
+
+@keyframes es-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+.es-art {
+  -webkit-mask-image: radial-gradient(closest-side, #000 58%, transparent);
+  mask-image: radial-gradient(closest-side, #000 58%, transparent);
+}
+.es-ring {
+  translate: -50% -50%;
+  transition: scale 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) !important;
+}
+.es-sat {
+  translate: var(--x) var(--y);
+  transition:
+    translate 0.6s cubic-bezier(0.2, 0.8, 0.2, 1),
+    color 0.3s !important;
+  animation: es-float 4.5s ease-in-out var(--d, 0s) infinite !important;
+}
+.es-core {
+  transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) !important;
+}
+.es-wrap:hover .es-sat {
+  translate: calc(var(--x) * 1.16) calc(var(--y) * 1.16);
+  color: var(--text);
+}
+.es-wrap:hover .es-ring {
+  scale: 1.07;
+}
+.es-wrap:hover .es-core {
+  transform: translateY(-4px) scale(1.05);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .es-sat {
+    animation: none !important;
+  }
+}
