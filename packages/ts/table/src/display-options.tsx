@@ -60,9 +60,16 @@ export interface TableSettingsContentProps {
   schema: SettingsSchema;
   settings: TableSettings;
   onChange: (next: TableSettings) => void;
+  /** What Reset returns to. Default: every column, ungrouped. */
+  defaults?: TableSettings;
 }
 
-export function TableSettingsContent({ schema, settings, onChange }: TableSettingsContentProps) {
+export function TableSettingsContent({
+  schema,
+  settings,
+  onChange,
+  defaults,
+}: TableSettingsContentProps) {
   // Every column is groupable in the column-driven model — the
   // column key IS the row data path, so picking any column to group
   // by Just Works.
@@ -145,7 +152,7 @@ export function TableSettingsContent({ schema, settings, onChange }: TableSettin
       <Separator />
 
       <div className="flex justify-end px-3 py-2">
-        <Button variant="ghost" size="sm" onClick={() => onChange(defaultTableSettings(schema))}>
+        <Button variant="ghost" size="sm" onClick={() => onChange(defaults ?? defaultTableSettings(schema))}>
           Reset
         </Button>
       </div>
