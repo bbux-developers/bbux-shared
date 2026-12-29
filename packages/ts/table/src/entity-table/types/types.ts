@@ -77,7 +77,8 @@ export interface CustomRowAction {
 export interface BulkAction<T> {
   label: string;
   icon?: ReactNode;
-  onSelect: (rows: T[]) => void | Promise<void>;
+  /** `clear` is passed to pinned actions, which leave the selection alone. */
+  onSelect: (rows: T[], clear?: () => void) => void | Promise<void>;
   /** Renders in the danger colour (e.g. Delete). */
   danger?: boolean;
   /** When true the item is skipped (e.g. locked/system rows). */
@@ -86,6 +87,10 @@ export interface BulkAction<T> {
    *  onSelect, so a modal the action opens stacks on top instead of replacing
    *  the menu. */
   keepOpen?: boolean;
+  /** Also shown as an icon on the selection bar. Needs an `icon`. */
+  pinned?: boolean;
+  /** Shortcut that runs a pinned action while rows are selected. */
+  shortcut?: { key: string; label: string };
 }
 
 /** Minimal tag API the bulk-actions menu needs; the consumer supplies its own

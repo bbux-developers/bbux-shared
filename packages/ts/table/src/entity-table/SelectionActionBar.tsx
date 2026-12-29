@@ -1,4 +1,4 @@
-import { ModalPanel, useModals } from '@bbux/ui';
+import { IconAction, ModalPanel, useModals, usePageShortcuts } from '@bbux/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Check,
@@ -28,7 +28,7 @@ import { Kbd, KbdGroup } from '@bbux/ui';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@bbux/ui';
 import { cn } from '@bbux/ui';
 import { resolveFilterColor, resolveIcon } from './SchemaRender';
-import type { RowActionsConfig } from './types/types';
+import type { BulkAction, RowActionsConfig } from './types/types';
 
 // Display-only modifier label for the ⌘/Ctrl+K hint.
 const CMD_KEY = '⌘';
@@ -42,21 +42,41 @@ const CMD_KEY = '⌘';
 const titleCase = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const plural = (noun: string, n: number) => (n === 1 ? noun : `${noun}s`);
 
-export function FloatingSelectionBar({
+export function FloatingSelectionBar<T>({
   count,
+  rows,
+  actions = [],
   onOpen,
   onClear,
 }: {
   count: number;
+  rows: T[];
+  actions?: ReadonlyArray<BulkAction<T>>;
   onOpen: () => void;
   onClear: () => void;
 }) {
+  const pinned = actions.filter((a) => a.pinned && !a.hidden);
+  usePageShortcuts(
+    Object.fromEntries(
+      pinned.flatMap((a) => (a.shortcut ? [[a.shortcut.key, () => void a.onSelect(rows, onClear)]] : [])),
+    ),
+  );
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-6 z-50 flex justify-center">
       <div className="pointer-events-auto flex items-center gap-1 rounded-full border border-border bg-popover p-1 text-popover-foreground shadow-lg">
         <span className="px-3 text-sm font-medium text-text" data-testid="selection-count">
           {count} selected
         </span>
+        {pinned.map((a) => (
+          <IconAction
+            key={a.label}
+            label={a.label}
+            kbd={a.shortcut?.label}
+            icon={a.icon}
+            onClick={() => void a.onSelect(rows, onClear)}
+            className="rounded-full bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground"
+          />
+        ))}
         <Tooltip>
           <TooltipTrigger asChild>
             <Button

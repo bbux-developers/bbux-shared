@@ -4,7 +4,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { BulkActionsMenu } from '../SelectionActionBar';
+import { BulkActionsMenu, FloatingSelectionBar } from '../SelectionActionBar';
 import { shouldOpenBulkMenu } from '../EntitySchemaTable';
 import type { RowActionsConfig } from '../types/types';
 
@@ -276,5 +276,35 @@ describe('BulkActionsMenu — batched delete', () => {
     await user.click(confirmBtn);
 
     await waitFor(() => expect(onDelete).toHaveBeenCalledTimes(3));
+  });
+});
+
+describe('pinned actions on the selection bar', () => {
+  it('runs from the icon or its shortcut, with the rows and a way to clear', async () => {
+    const onSelect = vi.fn();
+    const onClear = vi.fn();
+    render(
+      <TooltipProvider>
+        <ModalProvider>
+          <FloatingSelectionBar<Row>
+            count={2}
+            rows={ROWS.slice(0, 2)}
+            actions={[
+              { label: 'Start', icon: <i />, pinned: true, shortcut: { key: 's', label: 'S' }, onSelect },
+              { label: 'Only in the menu', onSelect },
+            ]}
+            onOpen={() => {}}
+            onClear={onClear}
+          />
+        </ModalProvider>
+      </TooltipProvider>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Start' }));
+    await userEvent.keyboard('s');
+    expect(onSelect.mock.calls).toEqual([
+      [ROWS.slice(0, 2), onClear],
+      [ROWS.slice(0, 2), onClear],
+    ]);
+    expect(screen.queryByRole('button', { name: 'Only in the menu' })).toBeNull();
   });
 });

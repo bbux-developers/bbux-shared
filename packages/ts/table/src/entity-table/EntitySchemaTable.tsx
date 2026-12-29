@@ -1734,6 +1734,8 @@ export function EntitySchemaTable<T>({
             {selectable && selectedIds.size > 0 ? (
               <FloatingSelectionBar
                 count={selectedIds.size}
+                rows={selectedRows}
+                actions={rowActions?.bulkActions?.(selectedRows)}
                 onOpen={openBulkMenu}
                 onClear={clearSelection}
               />
