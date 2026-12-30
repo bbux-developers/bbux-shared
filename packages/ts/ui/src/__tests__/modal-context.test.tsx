@@ -53,6 +53,23 @@ afterEach(() => {
   cleanup();
 });
 
+describe('a closing panel', () => {
+  it("can't take the keyboard back from the one opened after it", async () => {
+    const api = setup();
+    const closing = screen.getByTestId('panel-body').closest('[role=dialog]');
+    act(() => {
+      api().openModal(<input data-testid="next" />);
+    });
+    expect(closing?.hasAttribute('inert')).toBe(false);
+    act(() => {
+      api().closeModal(api().openIds[0]);
+    });
+    expect(closing?.hasAttribute('inert')).toBe(true);
+    expect(screen.getByTestId('next').closest('[inert]')).toBeNull();
+    await waitFor(() => expect(screen.queryByTestId('panel-body')).toBeNull());
+  });
+});
+
 describe('ModalProvider Escape', () => {
   it('leaves the panel open when something inside already handled the Escape', async () => {
     setup();

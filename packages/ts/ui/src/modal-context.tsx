@@ -302,6 +302,7 @@ export function ModalProvider({ children }: { children: ReactNode }) {
                   role="dialog"
                   aria-modal={active}
                   aria-hidden={!active}
+                  inert={isExiting}
                   data-depth={depth}
                   className={cn(
                     'bbux__modal-panel fixed top-4 right-4 bottom-4 flex max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-xl border border-border bg-background shadow-xl',
