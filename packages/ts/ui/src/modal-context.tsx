@@ -66,6 +66,14 @@ const SIZE_CLASS: Record<NonNullable<ModalOptions['size']>, string> = {
   xl: 'w-[720px]',
 };
 
+// On a phone a panel is a sheet: the full width, up from the bottom edge.
+const PHONE_SHEET =
+  'max-md:top-8 max-md:right-0 max-md:bottom-0 max-md:w-full max-md:max-w-none max-md:rounded-b-none max-md:border-x-0 max-md:border-b-0';
+
+// On a phone a footer's buttons stack at full width, the main one (last) on top.
+const PHONE_FOOTER =
+  'max-md:px-4 max-md:pb-[max(1rem,env(safe-area-inset-bottom))] max-md:[&>div]:flex-col-reverse max-md:[&>div]:items-stretch max-md:[&>div>*]:ml-0 max-md:[&>div>a]:h-11 max-md:[&>div>button]:h-11';
+
 // How far each panel behind the active is shifted/shrunk. Only the first two
 // behind the active are shown; the rest are hidden.
 const MAX_VISIBLE = 3;
@@ -301,6 +309,7 @@ export function ModalProvider({ children }: { children: ReactNode }) {
                     !active && 'pointer-events-none select-none',
                     SIZE_CLASS[m.opts.size ?? 'md'],
                     m.opts.className,
+                    PHONE_SHEET,
                   )}
                   style={{
                     zIndex: poseOut ? 60 : 50 - depth,
@@ -350,7 +359,7 @@ export function ModalPanel({
               type="button"
               onClick={onClose}
               aria-label="Close"
-              className="text-text-muted transition-colors hover:text-text"
+              className="text-text-muted transition-colors hover:text-text max-md:-m-3 max-md:p-3"
             >
               <X className="size-5" />
             </button>
@@ -362,10 +371,10 @@ export function ModalPanel({
         <h2 className="text-base font-semibold text-text">{title}</h2>
         {actions ? <div className="ml-auto flex items-center gap-1">{actions}</div> : null}
       </div>
-      <div className={cn('min-h-0 flex-1 overflow-y-auto px-5 py-4', bodyClassName)}>
+      <div className={cn('min-h-0 flex-1 overflow-y-auto px-5 py-4 max-md:px-4', bodyClassName)}>
         {children}
       </div>
-      {footer ? <div className="border-t border-border px-5 py-4">{footer}</div> : null}
+      {footer ? <div className={cn('border-t border-border px-5 py-4', PHONE_FOOTER)}>{footer}</div> : null}
     </div>
   );
 }
