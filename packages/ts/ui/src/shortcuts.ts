@@ -70,6 +70,7 @@ export function useKeyShortcuts(
   ref.current = bindings;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
       if (!anyModal && (activeId ?? undefined) !== modalId) return;
       if (!whileTyping && isTyping(e)) return;
       if (!whileOverlay && overlayOpen()) return;

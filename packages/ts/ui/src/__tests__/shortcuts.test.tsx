@@ -141,6 +141,20 @@ describe('useKeyShortcuts', () => {
     expect(always).toHaveBeenCalledOnce();
   });
 
+  it('leaves a key alone that something nearer has already handled', () => {
+    const app = vi.fn();
+    renderHook(() => useKeyShortcuts({ 'mod+k': app }, { anyModal: true, whileTyping: true }), {
+      wrapper,
+    });
+    const claim = (e: KeyboardEvent) => e.preventDefault();
+    document.addEventListener('keydown', claim);
+    fireEvent.keyDown(document.body, { key: 'k', metaKey: true });
+    document.removeEventListener('keydown', claim);
+    expect(app).not.toHaveBeenCalled();
+    fireEvent.keyDown(document.body, { key: 'k', metaKey: true });
+    expect(app).toHaveBeenCalledOnce();
+  });
+
   it('is page-scoped by default and fires under any modal with anyModal', async () => {
     const page = vi.fn();
     const always = vi.fn();
