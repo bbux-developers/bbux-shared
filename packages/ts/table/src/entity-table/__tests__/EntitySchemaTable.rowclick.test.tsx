@@ -108,6 +108,17 @@ describe('EntitySchemaTable onRowClick', () => {
     expect(onRowClick).toHaveBeenCalledWith(ROWS[1]);
   });
 
+  it('leaves ⌘K and other letter chords to the app, and still moves with the bare letters', () => {
+    const onRowClick = vi.fn();
+    renderTable({ onRowClick, selectable: true });
+    expect(fireEvent.keyDown(document.body, { key: 'k', metaKey: true })).toBe(true);
+    fireEvent.keyDown(document.body, { key: 'j' });
+    expect(fireEvent.keyDown(document.body, { key: 'k', metaKey: true })).toBe(true);
+    expect(fireEvent.keyDown(document.body, { key: 'j', ctrlKey: true })).toBe(true);
+    fireEvent.keyDown(document.body, { key: 'Enter' });
+    expect(onRowClick).toHaveBeenCalledWith(ROWS[0]);
+  });
+
   it('leaves interactive children alone (row actions)', async () => {
     const onRowClick = vi.fn();
     const onAction = vi.fn();

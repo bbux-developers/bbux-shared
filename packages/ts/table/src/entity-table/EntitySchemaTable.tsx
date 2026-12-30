@@ -864,6 +864,8 @@ export function EntitySchemaTable<T>({
         return;
       }
 
+      if (/^[a-z]$/i.test(e.key) && (e.metaKey || e.ctrlKey || e.altKey)) return;
+
       // First navigation key with no focus jumps to the top.
       if (focusedIndex === null) {
         if (

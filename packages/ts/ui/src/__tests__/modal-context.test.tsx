@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useEffect } from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ModalPanel, ModalProvider, useModals } from '../modal-context';
 import { TooltipProvider } from '../tooltip';
 
@@ -86,5 +86,15 @@ describe('ModalProvider activeId', () => {
     } finally {
       env.IS_REACT_ACT_ENVIRONMENT = previous;
     }
+  });
+
+  it('leaves no timer behind when its host goes away while a panel is closing', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const api = setup();
+    act(() => api().closeAll());
+    expect(vi.getTimerCount()).toBeGreaterThan(0);
+    cleanup();
+    expect(vi.getTimerCount()).toBe(0);
+    vi.useRealTimers();
   });
 });

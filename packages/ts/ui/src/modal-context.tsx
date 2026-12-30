@@ -139,6 +139,14 @@ export function ModalProvider({ children }: { children: ReactNode }) {
   // pose, then is promoted on the next frame so the transition plays).
   const [entered, setEntered] = useState<ReadonlySet<string>>(() => new Set());
   const seq = useRef(0);
+  const exitTimers = useRef(new Set<number>());
+  useEffect(() => {
+    const timers = exitTimers.current;
+    return () => {
+      for (const timer of timers) window.clearTimeout(timer);
+      timers.clear();
+    };
+  }, []);
 
   // Begin a panel's exit; it's actually removed once the slide-out finishes.
   const closeModal = useCallback(
@@ -148,7 +156,8 @@ export function ModalProvider({ children }: { children: ReactNode }) {
       if (!entry || current.exiting.has(id)) return;
       store.set({ stack: current.stack, exiting: new Set(current.exiting).add(id) });
       entry.opts.onClose?.();
-      window.setTimeout(() => {
+      const timer = window.setTimeout(() => {
+        exitTimers.current.delete(timer);
         const latest = store.get();
         const exitingNow = new Set(latest.exiting);
         exitingNow.delete(id);
@@ -160,6 +169,7 @@ export function ModalProvider({ children }: { children: ReactNode }) {
           return next;
         });
       }, EXIT_MS);
+      exitTimers.current.add(timer);
     },
     [store],
   );
