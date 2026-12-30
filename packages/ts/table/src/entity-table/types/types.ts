@@ -11,6 +11,9 @@ export interface RowActionsConfig<T> {
   /** Human noun for what `rowId` holds, used to label the built-in Copy action
    *  (e.g. "SOW code" → "Copy SOW code"). Defaults to "ID". */
   copyLabel?: string;
+  /** What Copy puts on the clipboard. Defaults to the row's id; return '' to
+   *  leave Copy out. */
+  copyText?: (row: T) => string | undefined;
   /** The row's display name (delete-confirm prompt + a11y). */
   nameOf: (row: T) => string;
   /** When set, a Delete item opens the type-to-confirm modal then runs this.
@@ -77,7 +80,7 @@ export interface CustomRowAction {
 export interface BulkAction<T> {
   label: string;
   icon?: ReactNode;
-  /** `clear` is passed to pinned actions, which leave the selection alone. */
+  /** `clear` is passed to actions with a `shortcut`, which leave the selection alone. */
   onSelect: (rows: T[], clear?: () => void) => void | Promise<void>;
   /** Renders in the danger colour (e.g. Delete). */
   danger?: boolean;
@@ -87,9 +90,9 @@ export interface BulkAction<T> {
    *  onSelect, so a modal the action opens stacks on top instead of replacing
    *  the menu. */
   keepOpen?: boolean;
-  /** Also shown as an icon on the selection bar. Needs an `icon`. */
-  pinned?: boolean;
-  /** Shortcut that runs a pinned action while rows are selected. */
+  /** Runs the action while any number of rows is selected, one included. It is
+   *  then also listed for a single row, and the selection is left alone: the
+   *  action calls `clear` itself when it wants to. */
   shortcut?: { key: string; label: string };
 }
 

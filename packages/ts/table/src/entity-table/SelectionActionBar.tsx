@@ -1,4 +1,4 @@
-import { IconAction, ModalPanel, useModals, usePageShortcuts } from '@bbux/ui';
+import { ModalPanel, useModals, usePageShortcuts } from '@bbux/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Check,
@@ -55,10 +55,13 @@ export function FloatingSelectionBar<T>({
   onOpen: () => void;
   onClear: () => void;
 }) {
-  const pinned = actions.filter((a) => a.pinned && !a.hidden);
   usePageShortcuts(
     Object.fromEntries(
-      pinned.flatMap((a) => (a.shortcut ? [[a.shortcut.key, () => void a.onSelect(rows, onClear)]] : [])),
+      actions.flatMap((a) =>
+        a.shortcut && !a.hidden
+          ? [[a.shortcut.key, () => void a.onSelect(rows, onClear)]]
+          : [],
+      ),
     ),
   );
   return (
@@ -67,16 +70,6 @@ export function FloatingSelectionBar<T>({
         <span className="px-3 text-sm font-medium text-text" data-testid="selection-count">
           {count} selected
         </span>
-        {pinned.map((a) => (
-          <IconAction
-            key={a.label}
-            label={a.label}
-            kbd={a.shortcut?.label}
-            icon={a.icon}
-            onClick={() => void a.onSelect(rows, onClear)}
-            className="rounded-full bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground"
-          />
-        ))}
         <Tooltip>
           <TooltipTrigger asChild>
             <Button
@@ -157,6 +150,38 @@ export function BulkActionsMenu<T>({
     : [];
 
   const rowIds = rows.map(rowId).filter((id): id is string => Boolean(id));
+  const copyText = rowActions?.copyText ?? rowId;
+  const bulkActions = (rowActions?.bulkActions?.([...rows]) ?? []).filter((a) => !a.hidden);
+  const listed = single ? bulkActions.filter((a) => a.shortcut) : bulkActions;
+
+  const runBulk = async (a: BulkAction<T>) => {
+    if (a.shortcut) {
+      onClose();
+      await a.onSelect([...rows], onClear);
+      return;
+    }
+    await a.onSelect([...rows]);
+    // keepOpen actions leave the menu + selection intact so a modal they open
+    // stacks on top.
+    if (!a.keepOpen) {
+      onClear?.();
+      onClose();
+    }
+  };
+
+  const bulkItems = listed.map((a) => (
+    <CommandItem
+      key={a.label}
+      value={a.label}
+      disabled={busy}
+      onSelect={() => runBulk(a)}
+      className={a.danger ? 'text-danger data-[selected=true]:text-danger' : undefined}
+    >
+      {a.icon}
+      {a.label}
+      {a.shortcut ? <Kbd className="ml-auto">{a.shortcut.label}</Kbd> : null}
+    </CommandItem>
+  ));
 
   // Account tags for the picker — only fetched once that page opens.
   const { data: tagOptions = [] } = useQuery({
@@ -266,12 +291,12 @@ export function BulkActionsMenu<T>({
     ));
   };
 
-  // Copy — bulk-aware. Single row copies its rowId; a multi-select copies every
-  // selected row's rowId, newline-joined, skipping rows with a falsy rowId.
+  // Copy — bulk-aware. Single row copies its copyText (rowId by default); a
+  // multi-select copies every row's, newline-joined, skipping empty ones.
   // Non-destructive, so selection is left intact (no onClear).
   const copyIds = async () => {
     if (single) {
-      const id = rowId(single);
+      const id = copyText(single);
       if (!id) return;
       try {
         await navigator.clipboard.writeText(id);
@@ -282,7 +307,7 @@ export function BulkActionsMenu<T>({
       onClose();
       return;
     }
-    const ids = rows.map(rowId).filter((id): id is string => Boolean(id));
+    const ids = rows.map(copyText).filter((id): id is string => Boolean(id));
     if (ids.length === 0) return;
     try {
       await navigator.clipboard.writeText(ids.join('\n'));
@@ -293,8 +318,8 @@ export function BulkActionsMenu<T>({
     onClose();
   };
 
-  // At least one selected row has a truthy rowId → the copy item is worth showing.
-  const anyCopyable = rows.some((r) => Boolean(rowId(r)));
+  // At least one selected row has something to copy → the item is worth showing.
+  const anyCopyable = rows.some((r) => Boolean(copyText(r)));
 
   const edit = () => {
     const href = single ? editHref(single) : undefined;
@@ -373,7 +398,8 @@ export function BulkActionsMenu<T>({
           ) : (
             <>
               {single &&
-              (anyCopyable ||
+              (bulkItems.length > 0 ||
+                anyCopyable ||
                 editHref(single) ||
                 (rowActions?.customActions?.(single).filter((a) => !a.hidden).length ?? 0) > 0) ? (
                 // Built-in Copy/Edit AND the consumer's customActions live in
@@ -387,6 +413,7 @@ export function BulkActionsMenu<T>({
                       Copy {copyLabel}
                     </CommandItem>
                   ) : null}
+                  {bulkItems}
                   {editHref(single) ? (
                     <CommandItem value="edit" onSelect={edit}>
                       <Pencil aria-hidden />
@@ -428,31 +455,7 @@ export function BulkActionsMenu<T>({
                       Copy {copyLabel}s
                     </CommandItem>
                   ) : null}
-                  {rowActions
-                    ?.bulkActions?.([...rows])
-                    .filter((a) => !a.hidden)
-                    .map((a) => (
-                      <CommandItem
-                        key={a.label}
-                        value={a.label}
-                        disabled={busy}
-                        onSelect={async () => {
-                          await a.onSelect([...rows]);
-                          // keepOpen actions leave the menu + selection intact
-                          // so a modal they open stacks on top.
-                          if (!a.keepOpen) {
-                            onClear?.();
-                            onClose();
-                          }
-                        }}
-                        className={
-                          a.danger ? 'text-danger data-[selected=true]:text-danger' : undefined
-                        }
-                      >
-                        {a.icon}
-                        {a.label}
-                      </CommandItem>
-                    ))}
+                  {bulkItems}
                 </CommandGroup>
               ) : null}
 

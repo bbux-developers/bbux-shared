@@ -2,7 +2,7 @@ import { ModalProvider, TooltipProvider } from '@bbux/ui';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ReactElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BulkActionsMenu, FloatingSelectionBar } from '../SelectionActionBar';
 import { shouldOpenBulkMenu } from '../EntitySchemaTable';
@@ -279,32 +279,65 @@ describe('BulkActionsMenu — batched delete', () => {
   });
 });
 
-describe('pinned actions on the selection bar', () => {
-  it('runs from the icon or its shortcut, with the rows and a way to clear', async () => {
+describe('actions with a shortcut', () => {
+  const start = (onSelect: () => void) => ({
+    label: 'Start',
+    icon: <i />,
+    shortcut: { key: 's', label: 'S' },
+    onSelect,
+  });
+  const wrapped = (ui: ReactNode) =>
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <TooltipProvider>
+          <ModalProvider>{ui}</ModalProvider>
+        </TooltipProvider>
+      </QueryClientProvider>,
+    );
+
+  it('run from the key while rows are selected, and never crowd the bar', async () => {
     const onSelect = vi.fn();
     const onClear = vi.fn();
-    render(
-      <TooltipProvider>
-        <ModalProvider>
-          <FloatingSelectionBar<Row>
-            count={2}
-            rows={ROWS.slice(0, 2)}
-            actions={[
-              { label: 'Start', icon: <i />, pinned: true, shortcut: { key: 's', label: 'S' }, onSelect },
-              { label: 'Only in the menu', onSelect },
-            ]}
-            onOpen={() => {}}
-            onClear={onClear}
-          />
-        </ModalProvider>
-      </TooltipProvider>,
+    wrapped(
+      <FloatingSelectionBar<Row>
+        count={2}
+        rows={ROWS.slice(0, 2)}
+        actions={[start(onSelect), { label: 'Only in the menu', onSelect }]}
+        onOpen={() => {}}
+        onClear={onClear}
+      />,
     );
-    await userEvent.click(screen.getByRole('button', { name: 'Start' }));
     await userEvent.keyboard('s');
-    expect(onSelect.mock.calls).toEqual([
-      [ROWS.slice(0, 2), onClear],
-      [ROWS.slice(0, 2), onClear],
-    ]);
-    expect(screen.queryByRole('button', { name: 'Only in the menu' })).toBeNull();
+    expect(onSelect.mock.calls).toEqual([[ROWS.slice(0, 2), onClear]]);
+    expect(screen.getAllByRole('button')).toHaveLength(2);
+  });
+
+  it.each([1, 2])('are in the menu for %i selected, with their key and a way to clear', async (n) => {
+    const onSelect = vi.fn();
+    const onClear = vi.fn();
+    const onClose = vi.fn();
+    wrapped(
+      <BulkActionsMenu<Row>
+        rows={ROWS.slice(0, n)}
+        rowActions={{
+          entityNoun: 'person',
+          nameOf: (r) => r.name,
+          copyText: () => '',
+          bulkActions: () => [start(onSelect)],
+        }}
+        rowId={(r) => r.id}
+        editHref={() => undefined}
+        onNavigate={() => {}}
+        onClear={onClear}
+        onClose={onClose}
+      />,
+    );
+    expect(screen.queryByText(/^Copy/)).toBeNull();
+    const item = screen.getByRole('option', { name: /Start/ });
+    expect(item).toHaveTextContent('StartS');
+    await userEvent.click(item);
+    expect(onSelect).toHaveBeenCalledWith(ROWS.slice(0, n), onClear);
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(onClear).not.toHaveBeenCalled();
   });
 });
