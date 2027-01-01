@@ -412,8 +412,9 @@ export function EntitySchemaTable<T>({
       if (menuOpenRef.current || rowsArg.length === 0) return;
       menuOpenRef.current = true;
       openModal(
-        ({ close }) => (
+        ({ id, close }) => (
           <BulkActionsMenu
+            modalId={id}
             rows={rowsArg}
             rowActions={rowActions}
             rowId={rowKey}

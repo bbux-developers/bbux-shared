@@ -32,6 +32,7 @@ function renderMenu(rows: Row[], rowActions: RowActionsConfig<Row>) {
       <TooltipProvider>
         <ModalProvider>
           <BulkActionsMenu<Row>
+            modalId="menu"
           rows={rows}
           rowActions={rowActions}
           rowId={(r) => r.id}
@@ -318,6 +319,7 @@ describe('actions with a shortcut', () => {
     const onClose = vi.fn();
     wrapped(
       <BulkActionsMenu<Row>
+            modalId="menu"
         rows={ROWS.slice(0, n)}
         rowActions={{
           entityNoun: 'person',
@@ -339,5 +341,37 @@ describe('actions with a shortcut', () => {
     expect(onSelect).toHaveBeenCalledWith(ROWS.slice(0, n), onClear);
     expect(onClose).toHaveBeenCalledOnce();
     expect(onClear).not.toHaveBeenCalled();
+  });
+});
+
+describe('BulkActionsMenu — a panel opened from the menu', () => {
+  const shortcut = { key: 's', label: 'S' };
+
+  it('keeps the menu and selection, and lets the action close both when it is done', async () => {
+    const user = userEvent.setup();
+    const onSelect = vi.fn();
+    const { onClose, onClear } = renderMenu(ROWS, {
+      entityNoun: 'person',
+      nameOf: (r) => r.name,
+      bulkActions: () => [{ label: 'Email', shortcut, keepOpen: true, onSelect }],
+    });
+    await user.click(await screen.findByText('Email'));
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    expect(onClose).not.toHaveBeenCalled();
+    expect(onClear).not.toHaveBeenCalled();
+    onSelect.mock.calls[0][1]();
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onClear).toHaveBeenCalledTimes(1);
+  });
+
+  it('still closes first without keepOpen', async () => {
+    const user = userEvent.setup();
+    const { onClose } = renderMenu(ROWS, {
+      entityNoun: 'person',
+      nameOf: (r) => r.name,
+      bulkActions: () => [{ label: 'Email', shortcut, onSelect: vi.fn() }],
+    });
+    await user.click(await screen.findByText('Email'));
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

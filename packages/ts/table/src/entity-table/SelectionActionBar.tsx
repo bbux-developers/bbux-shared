@@ -1,4 +1,4 @@
-import { ModalPanel, useModals, usePageShortcuts } from '@bbux/ui';
+import { ModalPanel, useModals, usePageShortcuts, useReturnFocus } from '@bbux/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Check,
@@ -118,9 +118,11 @@ export function BulkActionsMenu<T>({
   onNavigate,
   onClear,
   onClose,
+  modalId,
 }: {
   rows: ReadonlyArray<T>;
   rowActions?: RowActionsConfig<T>;
+  modalId: string;
   rowId: (row: T) => string | undefined;
   editHref: (row: T) => string | undefined;
   onNavigate: (path: string) => void;
@@ -132,6 +134,7 @@ export function BulkActionsMenu<T>({
   const [busy, setBusy] = useState(false);
   const [page, setPage] = useState<'root' | 'tags'>('root');
   const [search, setSearch] = useState('');
+  const searchField = useReturnFocus<HTMLInputElement>(modalId);
 
   const noun = rowActions?.entityNoun ?? 'item';
   const copyLabel = rowActions?.copyLabel ?? 'ID';
@@ -156,8 +159,16 @@ export function BulkActionsMenu<T>({
 
   const runBulk = async (a: BulkAction<T>) => {
     if (a.shortcut) {
-      onClose();
-      await a.onSelect([...rows], onClear);
+      if (!a.keepOpen) onClose();
+      await a.onSelect(
+        [...rows],
+        a.keepOpen
+          ? () => {
+              onClear?.();
+              onClose();
+            }
+          : onClear,
+      );
       return;
     }
     await a.onSelect([...rows]);
@@ -336,6 +347,7 @@ export function BulkActionsMenu<T>({
     <ModalPanel title={title} onClose={onClose} bodyClassName="p-0">
       <Command className="bg-transparent">
         <CommandInput
+          ref={searchField}
           placeholder={page === 'tags' ? 'Search tags…' : 'Type a command or search…'}
           value={search}
           onValueChange={setSearch}
@@ -429,7 +441,8 @@ export function BulkActionsMenu<T>({
                         <CommandItem
                           value={a.label}
                           onSelect={() => {
-                            a.onSelect();
+                            if (a.keepOpen) a.onSelect(onClose);
+                            else a.onSelect();
                             // keepOpen actions (e.g. Set PIN) leave the menu open
                             // so the modal they open stacks on top of it.
                             if (!a.keepOpen) onClose();

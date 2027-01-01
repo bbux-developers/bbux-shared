@@ -60,7 +60,8 @@ export interface RowActionsConfig<T> {
 export interface CustomRowAction {
   label: string;
   icon?: ReactNode;
-  onSelect: () => void;
+  /** With `keepOpen`, `done` closes the menu underneath once the action is finished. */
+  onSelect: (done?: () => void) => void;
   /** Renders in the danger colour (e.g. Delete). */
   danger?: boolean;
   /** When true the item is skipped (e.g. locked/system rows). */
@@ -92,7 +93,9 @@ export interface BulkAction<T> {
   keepOpen?: boolean;
   /** Runs the action while any number of rows is selected, one included. It is
    *  then also listed for a single row, and the selection is left alone: the
-   *  action calls `clear` itself when it wants to. */
+   *  action calls `clear` itself when it wants to. With `keepOpen`, `clear`
+   *  also closes the menu underneath: backing out returns to it, finishing
+   *  does not. */
   shortcut?: { key: string; label: string };
 }
 

@@ -19,6 +19,7 @@ export {
   ModalProvider,
   useActiveModalId,
   useModals,
+  useReturnFocus,
 } from './modal-context';
 export * from './alert';
 export * from './avatar';

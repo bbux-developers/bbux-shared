@@ -392,3 +392,19 @@ export function useModals(): ModalContextValue {
 export function useActiveModalId(): string | null {
   return useContext(ModalContext)?.activeId ?? null;
 }
+
+/** A ref for the field to focus again when the panel stacked on top of `modalId` closes. */
+export function useReturnFocus<T extends HTMLElement>(modalId: string) {
+  const { activeId } = useModals();
+  const field = useRef<T>(null);
+  const wasCovered = useRef(false);
+  useEffect(() => {
+    if (activeId !== modalId) {
+      wasCovered.current = activeId !== null;
+      return;
+    }
+    if (wasCovered.current) field.current?.focus();
+    wasCovered.current = false;
+  }, [activeId, modalId]);
+  return field;
+}
