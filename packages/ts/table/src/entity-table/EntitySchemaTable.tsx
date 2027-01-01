@@ -1249,6 +1249,7 @@ export function EntitySchemaTable<T>({
   // state), and the new column width is computed once on mouseup
   // from `endX - startX`. Total parent re-renders per drag: 2.
   const [resizingKey, setResizingKey] = useState<string | null>(null);
+  const [resizeStartX, setResizeStartX] = useState(0);
   // Snapshot of localSizing kept on a ref so onStartResize can read
   // the current width on mousedown without taking localSizing as a
   // dep (which would re-create the callback per width change).
@@ -1302,6 +1303,7 @@ export function EntitySchemaTable<T>({
       e.stopPropagation();
       const startX = 'touches' in e ? e.touches[0].clientX : e.clientX;
       const startWidth = localSizingRef.current[colKey] ?? DEFAULT_COL_WIDTH;
+      setResizeStartX(startX);
       setResizingKey(colKey);
 
       const finish = (clientX: number) => {
@@ -1389,7 +1391,9 @@ export function EntitySchemaTable<T>({
             resized. Owns its own mousemove listener and updates the
             line's left via ref — so dragging doesn't trigger any
             parent re-render, even on tables with thousands of rows. */}
-            {resizingKey && containerEl ? <ResizeGuideLine containerEl={containerEl} /> : null}
+            {resizingKey && containerEl ? (
+              <ResizeGuideLine containerEl={containerEl} startX={resizeStartX} />
+            ) : null}
             <Table
               tableRef={tableDomRef}
               containerRef={containerRef}
@@ -2631,10 +2635,16 @@ function TableSkeleton({
 // No useState, so the parent EntitySchemaTable never re-renders for
 // cursor motion — critical on lists with thousands of rows where a
 // per-pixel React re-render is multi-millisecond work.
-function ResizeGuideLine({ containerEl }: { containerEl: HTMLDivElement }) {
+function ResizeGuideLine({
+  containerEl,
+  startX,
+}: {
+  containerEl: HTMLDivElement;
+  startX: number;
+}) {
   const lineRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const updateFromPoint = (clientX: number) => {
       const line = lineRef.current;
       if (!line) return;
@@ -2649,18 +2659,20 @@ function ResizeGuideLine({ containerEl }: { containerEl: HTMLDivElement }) {
     const onTouchMove = (e: TouchEvent) => {
       if (e.touches.length > 0) updateFromPoint(e.touches[0].clientX);
     };
+    updateFromPoint(startX);
     window.addEventListener('mousemove', onMouseMove);
     window.addEventListener('touchmove', onTouchMove);
     return () => {
       window.removeEventListener('mousemove', onMouseMove);
       window.removeEventListener('touchmove', onTouchMove);
     };
-  }, [containerEl]);
+  }, [containerEl, startX]);
 
   return (
     <div
       ref={lineRef}
       aria-hidden
+      data-testid="resize-guide"
       className="pointer-events-none absolute top-0 bottom-0 z-50 w-px bg-primary"
       style={{ left: 0 }}
     />

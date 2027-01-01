@@ -187,3 +187,16 @@ describe('EntitySchemaTable loadingMore', () => {
     expect(screen.getByText('Loading more…')).toBeInTheDocument();
   });
 });
+
+describe('EntitySchemaTable column resize', () => {
+  it('draws the line under the cursor from the moment the edge is pressed', () => {
+    const { container } = renderTable();
+    const edge = container.querySelector('th .cursor-col-resize') as HTMLElement;
+    fireEvent.mouseDown(edge, { clientX: 240 });
+    expect(screen.getByTestId('resize-guide')).toHaveStyle({ left: '240px' });
+    fireEvent.mouseMove(window, { clientX: 300 });
+    expect(screen.getByTestId('resize-guide')).toHaveStyle({ left: '300px' });
+    fireEvent.mouseUp(window, { clientX: 300 });
+    expect(screen.queryByTestId('resize-guide')).toBeNull();
+  });
+});
