@@ -51,6 +51,7 @@ export * from './shortcuts';
 export * from './sidebar';
 export * from './skeleton';
 export * from './sonner';
+export * from './modal-aware-toaster';
 export * from './switch';
 export * from './table';
 export * from './tabs';
