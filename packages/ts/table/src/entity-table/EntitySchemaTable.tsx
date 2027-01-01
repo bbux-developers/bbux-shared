@@ -22,6 +22,7 @@ import {
 import {
   type ComponentType,
   createContext,
+  Fragment,
   type ReactNode,
   type Ref,
   useCallback,
@@ -1219,6 +1220,16 @@ export function EntitySchemaTable<T>({
     defaultColumn: { minSize: MIN_COL_WIDTH, size: DEFAULT_COL_WIDTH, maxSize: MAX_COL_WIDTH },
     getCoreRowModel: getCoreRowModel(),
   });
+  const tableStyle: React.CSSProperties | undefined = hasExplicitSizing
+    ? {
+        tableLayout: 'fixed',
+        width:
+          rtTable.getCenterTotalSize() +
+          handleWidth +
+          (selectable ? CHECKBOX_COL_WIDTH : 0) +
+          actionsWidth,
+      }
+    : undefined;
 
   // Refs mirror the latest settings + handler so the commit effect
   // doesn't need them in its dep list (would churn per keystroke).
@@ -1344,6 +1355,11 @@ export function EntitySchemaTable<T>({
             columns={visibleColumns}
             showHeader={showHeader}
             handle={reorderable}
+            selectable={selectable}
+            grouped={!!tableSettings.groupBy}
+            widths={hasExplicitSizing ? localSizing : undefined}
+            actionsWidth={actionsWidth}
+            style={tableStyle}
           />
         ) : orderedRows.length === 0 && Object.keys(activeFilters).length === 0 ? (
           // Genuinely empty (no active filters) → cairn's full empty state.
@@ -1378,18 +1394,7 @@ export function EntitySchemaTable<T>({
               // units (see the Loading-more / End-of-list message rows
               // for the use-case).
               containerClassName="flex-1 min-h-0 min-w-0 overflow-auto rounded-md border border-border [container-type:inline-size]"
-              style={
-                hasExplicitSizing
-                  ? {
-                      tableLayout: 'fixed',
-                      width:
-                        rtTable.getCenterTotalSize() +
-                        handleWidth +
-                        (selectable ? CHECKBOX_COL_WIDTH : 0) +
-                        actionsWidth,
-                    }
-                  : undefined
-              }
+              style={tableStyle}
             >
               {/* Strip both shadcn default borders — TableHeader applies
               [&_tr]:border-b and TableRow applies border-b on every
@@ -2517,94 +2522,93 @@ function groupingLabels(columns: ReadonlyArray<Column>): Map<string, Map<string,
 // loaded state — switching from skeleton → data shouldn't shift
 // the layout.
 //
-// `minWidth: DEFAULT_COL_WIDTH` per cell + the table's default
-// `w-full` together gives the right behaviour at both ends:
-//   - Few columns (e.g. Positions = 1 col): table stretches to
-//     fill the container; cells distribute the extra space so the
-//     skeleton spans full-width like the real table will.
-//   - Many columns (e.g. Contractor jobs = 30+ cols): table grows
-//     past container width; horizontal scroll appears, each cell
-//     stays at 180px so skeleton bars stay readable.
+// Column labels are already known, so the header shows them. With set
+// widths every column takes its own; without, `minWidth: DEFAULT_COL_WIDTH`
+// per cell + the table's default `w-full` stretches a few columns and
+// scrolls many.
 //
 // 30 rows is generous on purpose — fills typical viewports so the
 // container looks "full of loading data" rather than half-empty.
 const SKELETON_ROW_COUNT = 30;
 const SKELETON_BAR_WIDTHS = ['w-16', 'w-24', 'w-20', 'w-32', 'w-16', 'w-28', 'w-20', 'w-24'];
+const SKELETON_GROUP_STARTS = [0, 3, 7];
 
 function TableSkeleton({
   columns,
   showHeader = true,
   handle = false,
+  selectable,
+  grouped,
+  widths,
+  actionsWidth,
+  style,
 }: {
   columns: ReadonlyArray<Column>;
   showHeader?: boolean;
   // Render the reorder handle gutter (onReorder lists) so columns line up.
   handle?: boolean;
+  selectable: boolean;
+  grouped: boolean;
+  widths?: Record<string, number>;
+  actionsWidth: number;
+  style?: React.CSSProperties;
 }) {
+  const fixed = (width: number) => ({ width, minWidth: width });
+  const sized = (key: string) =>
+    widths ? { width: widths[key] ?? DEFAULT_COL_WIDTH } : { minWidth: DEFAULT_COL_WIDTH };
+  const head = 'h-10 bg-background shadow-[inset_0_-1px_0_var(--border)]';
+  const span = columns.length + 1 + (handle ? 1 : 0) + (selectable ? 1 : 0);
   return (
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-auto rounded-md border border-border">
-      <Table className="[&_td]:border-b-0 [&_tr]:border-b-0 [&_tr:last-child_td]:border-b-0">
+    <div
+      aria-busy
+      className="flex min-h-0 min-w-0 flex-1 flex-col overflow-auto rounded-md border border-border"
+    >
+      <Table className="[&_td]:border-b-0 [&_tr]:border-b-0 [&_tr:last-child_td]:border-b-0" style={style}>
         {showHeader ? (
-        <TableHeader className="[&_tr]:border-b-0">
-          <TableRow className="border-b-0">
-            {handle ? (
-              <TableHead
-                style={{ width: HANDLE_COL_WIDTH, minWidth: HANDLE_COL_WIDTH }}
-                className="h-10 bg-background shadow-[inset_0_-1px_0_var(--border)]"
-              />
-            ) : null}
-            <TableHead
-              style={{ width: CHECKBOX_COL_WIDTH, minWidth: CHECKBOX_COL_WIDTH }}
-              className="h-10 bg-background shadow-[inset_0_-1px_0_var(--border)]"
-            />
-            {columns.map((c) => (
-              <TableHead
-                key={c.key}
-                style={{ minWidth: DEFAULT_COL_WIDTH }}
-                className="h-10 bg-background px-2 shadow-[inset_0_-1px_0_var(--border)]"
-              >
-                <Skeleton className="h-3 w-24" />
-              </TableHead>
-            ))}
-            <TableHead
-              style={{ width: ACTIONS_COL_WIDTH, minWidth: ACTIONS_COL_WIDTH }}
-              className="h-10 bg-background shadow-[inset_0_-1px_0_var(--border)]"
-            />
-          </TableRow>
-        </TableHeader>
+          <TableHeader className="[&_tr]:border-b-0">
+            <TableRow className="border-b-0">
+              {handle ? <TableHead style={fixed(HANDLE_COL_WIDTH)} className={head} /> : null}
+              {selectable ? <TableHead style={fixed(CHECKBOX_COL_WIDTH)} className={head} /> : null}
+              {columns.map((c) => (
+                <TableHead key={c.key} style={sized(c.key)} className={cn(head, 'px-2')}>
+                  <span className="block truncate">{c.label}</span>
+                </TableHead>
+              ))}
+              <TableHead style={fixed(actionsWidth)} className={head} />
+            </TableRow>
+          </TableHeader>
         ) : null}
         <TableBody>
           {Array.from({ length: SKELETON_ROW_COUNT }).map((_, rowIdx) => (
-            <TableRow
-              // biome-ignore lint/suspicious/noArrayIndexKey: static placeholder list
-              key={rowIdx}
-              className="border-b border-border"
-            >
-              {handle ? (
-                <TableCell
-                  style={{ width: HANDLE_COL_WIDTH, minWidth: HANDLE_COL_WIDTH }}
-                  className="h-9 px-0"
-                />
+            // biome-ignore lint/suspicious/noArrayIndexKey: static placeholder list
+            <Fragment key={rowIdx}>
+              {grouped && SKELETON_GROUP_STARTS.includes(rowIdx) ? (
+                <TableRow data-testid="skeleton-group" className="bg-surface-1 hover:bg-surface-1">
+                  <TableCell colSpan={span} className="h-7 px-3">
+                    <Skeleton className="h-2.5 w-24" />
+                  </TableCell>
+                </TableRow>
               ) : null}
-              <TableCell
-                style={{ width: CHECKBOX_COL_WIDTH, minWidth: CHECKBOX_COL_WIDTH }}
-                className="h-9 px-0"
-              />
-              {columns.map((c, colIdx) => (
-                <TableCell key={c.key} style={{ minWidth: DEFAULT_COL_WIDTH }} className="h-9 px-2">
-                  <Skeleton
-                    className={cn(
-                      'h-3',
-                      SKELETON_BAR_WIDTHS[(rowIdx + colIdx) % SKELETON_BAR_WIDTHS.length],
-                    )}
-                  />
-                </TableCell>
-              ))}
-              <TableCell
-                style={{ width: ACTIONS_COL_WIDTH, minWidth: ACTIONS_COL_WIDTH }}
-                className="h-9 px-0"
-              />
-            </TableRow>
+              <TableRow>
+                {handle ? (
+                  <TableCell style={fixed(HANDLE_COL_WIDTH)} className="h-9 px-0" />
+                ) : null}
+                {selectable ? (
+                  <TableCell style={fixed(CHECKBOX_COL_WIDTH)} className="h-9 px-0" />
+                ) : null}
+                {columns.map((c, colIdx) => (
+                  <TableCell key={c.key} style={sized(c.key)} className="h-9 px-2">
+                    <Skeleton
+                      className={cn(
+                        'h-3 max-w-full',
+                        SKELETON_BAR_WIDTHS[(rowIdx + colIdx) % SKELETON_BAR_WIDTHS.length],
+                      )}
+                    />
+                  </TableCell>
+                ))}
+                <TableCell style={fixed(actionsWidth)} className="h-9 px-0" />
+              </TableRow>
+            </Fragment>
           ))}
         </TableBody>
       </Table>
