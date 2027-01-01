@@ -1,7 +1,7 @@
 import { type ActiveFilters, defaultTableSettings, type ListSchema } from '@bbux/types';
 import { ModalProvider, TooltipProvider } from '@bbux/ui';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -58,6 +58,16 @@ describe('ListToolbar', () => {
     await userEvent.keyboard('{Escape}');
     await userEvent.keyboard('/');
     expect(await screen.findByPlaceholderText('Add filter…')).toBeInTheDocument();
+  });
+
+  it('keeps the display options open when D follows Escape before the filter menu is gone', async () => {
+    render(<Harness />);
+    await userEvent.keyboard('f');
+    const search = await screen.findByPlaceholderText('Add filter…');
+    fireEvent.keyDown(search, { key: 'Escape' });
+    fireEvent.keyDown(document.body, { key: 'd' });
+    await act(() => new Promise((r) => setTimeout(r, 100)));
+    expect(screen.getByRole('button', { name: 'Reset' })).toBeInTheDocument();
   });
 
   it('resets display options to the list defaults, not to every column', async () => {

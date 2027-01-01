@@ -25,7 +25,7 @@ import {
 } from '@bbux/ui';
 import { useQuery } from '@tanstack/react-query';
 import { BarChart3, Dot, ListFilter, Plus, Settings2 } from 'lucide-react';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import { ChartView, type RunCounts } from './chart-view';
 import { TableSettingsContent } from './display-options';
 import { FilterMenuItems } from './filter-popover';
@@ -98,6 +98,8 @@ export function ListToolbar({
 }: ListToolbarProps) {
   const [filterOpen, setFilterOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const isSettingsOpen = useRef(false);
+  isSettingsOpen.current = settingsOpen;
   const { openModal } = useModals();
 
   const filtered = Object.keys(activeFilters).length > 0;
@@ -178,6 +180,9 @@ export function ListToolbar({
         <DropdownMenuContent
           align="end"
           className="flex max-h-[min(60vh,420px)] w-56 flex-col overflow-hidden p-0"
+          onCloseAutoFocus={(e) => {
+            if (isSettingsOpen.current) e.preventDefault();
+          }}
         >
           <FilterMenuItems
             fields={filterFields}
