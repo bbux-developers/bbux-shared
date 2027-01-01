@@ -61,3 +61,12 @@ export function IconAction({
     </Tooltip>
   );
 }
+
+/** Icon buttons side by side. Every row of them uses this, so they all sit the same distance apart. */
+export function IconRow({ className, children }: { className?: string; children: ReactNode }) {
+  return (
+    <div data-slot="icon-row" className={cn('flex items-center gap-0.5', className)}>
+      {children}
+    </div>
+  );
+}

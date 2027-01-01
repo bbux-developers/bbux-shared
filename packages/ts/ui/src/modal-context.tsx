@@ -12,6 +12,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from './cn';
+import { IconRow } from './icon-action';
 import { Kbd } from './kbd';
 import { Tooltip, TooltipContent, TooltipTrigger } from './tooltip';
 
@@ -370,7 +371,7 @@ export function ModalPanel({
           </TooltipContent>
         </Tooltip>
         <h2 className="text-base font-semibold text-text">{title}</h2>
-        {actions ? <div className="ml-auto flex items-center gap-1">{actions}</div> : null}
+        {actions ? <IconRow className="ml-auto">{actions}</IconRow> : null}
       </div>
       <div className={cn('min-h-0 flex-1 overflow-y-auto px-5 py-4 max-md:px-4', bodyClassName)}>
         {children}

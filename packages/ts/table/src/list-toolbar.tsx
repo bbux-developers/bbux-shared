@@ -11,6 +11,7 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
   IconAction,
+  IconRow,
   Kbd,
   ModalPanel,
   Popover,
@@ -151,7 +152,7 @@ export function ListToolbar({
   );
 
   return (
-    <div className="flex items-center gap-0.5">
+    <IconRow>
       <DropdownMenu open={filterOpen} onOpenChange={setFilterOpen}>
         <Tooltip>
           <TooltipTrigger asChild>
@@ -238,7 +239,7 @@ export function ListToolbar({
           testid="entity-new"
         />
       ) : null}
-    </div>
+    </IconRow>
   );
 }
 
