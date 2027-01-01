@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { House } from 'lucide-react';
 import { expect, it, vi } from 'vitest';
 import { AppLayout, NavItem } from '../app-layout';
+import { ModalProvider } from '../modal-context';
 
 vi.stubGlobal('matchMedia', () => ({
   matches: false,
@@ -12,6 +13,7 @@ vi.stubGlobal('matchMedia', () => ({
 
 const layout = (phoneNav?: React.ReactNode) =>
   render(
+    <ModalProvider>
     <AppLayout
       brand="Acme"
       nav={
@@ -24,7 +26,8 @@ const layout = (phoneNav?: React.ReactNode) =>
       phoneNav={phoneNav}
     >
       The page
-    </AppLayout>,
+    </AppLayout>
+    </ModalProvider>,
   );
 
 it('colours the open page and fades the rest', () => {
@@ -45,4 +48,13 @@ it('opens the side menu from the top row on a phone, unless the app has its own 
   unmount();
   layout(false);
   expect(trigger()).toContain('max-md:hidden');
+});
+
+it('folds the side menu with the keyboard', () => {
+  layout();
+  const state = () =>
+    document.querySelector('[data-slot="sidebar"]')?.getAttribute('data-state');
+  expect(state()).toBe('expanded');
+  fireEvent.keyDown(window, { key: '/', metaKey: true });
+  expect(state()).toBe('collapsed');
 });

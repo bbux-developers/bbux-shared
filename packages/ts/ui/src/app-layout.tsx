@@ -1,6 +1,7 @@
 import type { LucideIcon } from 'lucide-react';
 import { cloneElement, type ReactElement, type ReactNode } from 'react';
 import { cn } from './cn';
+import { useKeyShortcuts } from './shortcuts';
 import {
   Sidebar,
   SidebarContent,
@@ -13,7 +14,17 @@ import {
   SidebarProvider,
   SidebarRail,
   SidebarTrigger,
+  useSidebar,
 } from './sidebar';
+
+function SidebarShortcut() {
+  const { toggleSidebar } = useSidebar();
+  useKeyShortcuts(
+    { 'mod+/': toggleSidebar },
+    { anyModal: true, whileTyping: true, whileOverlay: true },
+  );
+  return null;
+}
 
 /** The frame every app sits in: the side menu, the top row and the page. */
 export function AppLayout({
@@ -42,6 +53,7 @@ export function AppLayout({
 }) {
   return (
     <SidebarProvider className={cn('h-svh overflow-hidden', className)}>
+      <SidebarShortcut />
       {banner}
       <Sidebar collapsible="icon">
         <SidebarHeader>{brand}</SidebarHeader>
