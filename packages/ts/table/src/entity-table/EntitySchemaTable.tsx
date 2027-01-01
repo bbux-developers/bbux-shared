@@ -236,6 +236,8 @@ export interface EntitySchemaTableProps<T> {
   lockedFilters?: ActiveFilters;
   tableSettings: TableSettings;
   onTableSettingsChange: (next: TableSettings) => void;
+  /** What a row is grouped under for a column. Defaults to the row's own value. */
+  groupValue?: (row: T, columnKey: string) => unknown;
   // Infinite-scroll hooks. When onLoadMore is provided, the table
   // observes a sentinel row near the end of the scroll container
   // and calls it when visible. hasMore short-circuits the observer
@@ -366,6 +368,7 @@ export function EntitySchemaTable<T>({
   lockedFilters,
   tableSettings,
   onTableSettingsChange,
+  groupValue,
   onLoadMore,
   hasMore,
   detailPathBase,
@@ -1684,6 +1687,7 @@ export function EntitySchemaTable<T>({
                     columnSpan={columnSpan}
                     groupBy={tableSettings.groupBy}
                     groupByPath={groupByPath}
+                    groupValue={groupValue}
                     subGroupBy={tableSettings.subGroupBy}
                     subGroupByPath={subGroupByPath}
                     groupsByField={groupsByField}
@@ -1848,6 +1852,7 @@ function GroupedRows<T>({
   columnSpan,
   groupBy,
   groupByPath,
+  groupValue = getPath,
   subGroupBy,
   subGroupByPath,
   groupsByField,
@@ -1870,6 +1875,7 @@ function GroupedRows<T>({
   columnSpan: number;
   groupBy: string | null;
   groupByPath: string | null;
+  groupValue?: (row: T, path: string) => unknown;
   subGroupBy: string | null;
   subGroupByPath: string | null;
   groupsByField: Map<string, Map<string, string>>;
@@ -1913,7 +1919,7 @@ function GroupedRows<T>({
     );
   }
 
-  const groups = buildGroups(rows, groupByPath);
+  const groups = buildGroups(rows, (row) => groupValue(row, groupByPath));
   const labelMap = groupsByField.get(groupBy);
   const visual = groupVisuals.get(groupBy);
 
@@ -1942,6 +1948,7 @@ function GroupedRows<T>({
                 columnSpan={columnSpan}
                 groupBy={subGroupBy}
                 groupByPath={subGroupByPath}
+                groupValue={groupValue}
                 subGroupBy={null}
                 subGroupByPath={null}
                 groupsByField={groupsByField}
@@ -2424,13 +2431,15 @@ function isInteractive(target: EventTarget | null, within?: Element): boolean {
   return within ? within.contains(hit) && hit !== within : true;
 }
 
-// Group rows by the value at `path`, preserving insertion order so
+// Group rows by `valueOf`, preserving insertion order so
 // the visual order matches the backend's ORDER BY.
-function buildGroups<T>(rows: ReadonlyArray<T>, path: string): Array<[string, T[]]> {
+function buildGroups<T>(
+  rows: ReadonlyArray<T>,
+  valueOf: (row: T) => unknown,
+): Array<[string, T[]]> {
   const map = new Map<string, T[]>();
   for (const row of rows) {
-    const raw = getPath(row, path);
-    const key = normaliseGroupKey(raw);
+    const key = normaliseGroupKey(valueOf(row));
     const bucket = map.get(key);
     if (bucket) bucket.push(row);
     else map.set(key, [row]);

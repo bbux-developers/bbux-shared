@@ -22,10 +22,9 @@ const SCHEMA: ListSchema = {
 };
 const DEFAULTS = { ...defaultTableSettings(SCHEMA), groupBy: 'status', visibleColumns: ['title'] };
 
-function Harness(props: Partial<ListToolbarProps> & { searchable?: boolean }) {
+function Harness(props: Partial<ListToolbarProps>) {
   const [filters, setFilters] = useState<ActiveFilters>({});
   const [settings, setSettings] = useState(DEFAULTS as ReturnType<typeof defaultTableSettings>);
-  const [q, setQ] = useState('');
   return (
     <QueryClientProvider client={new QueryClient()}>
       <TooltipProvider>
@@ -40,12 +39,9 @@ function Harness(props: Partial<ListToolbarProps> & { searchable?: boolean }) {
             tableSettings={settings}
             onTableSettingsChange={setSettings}
             defaultSettings={DEFAULTS}
-            search={
-              props.searchable ? { label: 'Search tickets', value: q, onChange: setQ } : undefined
-            }
             {...props}
           />
-          <output>{JSON.stringify({ filters, groupBy: settings.groupBy, q })}</output>
+          <output>{JSON.stringify({ filters, groupBy: settings.groupBy })}</output>
         </ModalProvider>
       </TooltipProvider>
     </QueryClientProvider>
@@ -55,32 +51,13 @@ function Harness(props: Partial<ListToolbarProps> & { searchable?: boolean }) {
 const state = () => JSON.parse(screen.getByRole('status', { hidden: true }).textContent ?? '');
 
 describe('ListToolbar', () => {
-  it('opens the filter menu with F, and with / when there is no search box', async () => {
+  it('opens the filter menu with F or /', async () => {
     render(<Harness />);
     await userEvent.keyboard('f');
     expect(await screen.findByPlaceholderText('Add filter…')).toBeInTheDocument();
     await userEvent.keyboard('{Escape}');
     await userEvent.keyboard('/');
     expect(await screen.findByPlaceholderText('Add filter…')).toBeInTheDocument();
-  });
-
-  it('searches with /, and Escape clears and closes the box', async () => {
-    render(<Harness searchable />);
-    expect(screen.queryByRole('textbox')).toBeNull();
-    await userEvent.keyboard('/');
-    await userEvent.keyboard('quote');
-    expect(state().q).toBe('quote');
-    await userEvent.keyboard('{Escape}');
-    expect(state().q).toBe('');
-    expect(screen.queryByRole('textbox')).toBeNull();
-  });
-
-  it('keeps the search box open while it holds text', async () => {
-    render(<Harness searchable />);
-    await userEvent.click(screen.getByRole('button', { name: 'Search tickets' }));
-    await userEvent.keyboard('quote');
-    await userEvent.tab();
-    expect(screen.getByRole('textbox', { name: 'Search tickets' })).toHaveValue('quote');
   });
 
   it('resets display options to the list defaults, not to every column', async () => {
@@ -102,5 +79,17 @@ describe('ListToolbar', () => {
     await userEvent.keyboard('n');
     expect(onNew).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('button', { name: 'Chart view' })).toBeEnabled();
+  });
+
+  it('charts its own fields when given them, and the filter fields otherwise', async () => {
+    const [field] = schemaToFilterFields(SCHEMA).filter((f) => f.kind === 'static');
+    const chartFields = [{ ...field, label: 'Team' }];
+    const { rerender } = render(<Harness chartCount={async () => 1} />);
+    await userEvent.keyboard('c');
+    expect(await screen.findByTestId('chart-view-column')).toHaveTextContent('Status');
+    await userEvent.keyboard('{Escape}');
+    rerender(<Harness chartCount={async () => 1} chartFields={chartFields} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Chart view', hidden: true }));
+    expect(await screen.findByText('Team', { selector: '[data-testid=chart-view-column] *' })).toBeInTheDocument();
   });
 });

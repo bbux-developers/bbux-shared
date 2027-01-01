@@ -172,7 +172,8 @@ export function resolveFilterColor(token: string | undefined): string {
 
 // columnToFilterFields produces 0–2 FilterFields per column:
 //
-//   kind=ref       async picker (key=filter_key alias) +
+//   kind=ref       async picker, or a static one when the column carries
+//                  its values (key=filter_key alias) +
 //                  text search (key=key, the row data path)
 //   kind=enum/bool static picker (key=key) — no text search; values
 //                  are the inline col.values
@@ -188,7 +189,16 @@ export function columnToFilterFields(c: Column): FilterField[] {
   const icon = resolveIcon(c.icon);
   const iconClassName = resolveFilterColor(c.color);
 
-  if (c.kind === 'ref') {
+  if (c.kind === 'ref' && c.values && !c.distinct_path) {
+    fields.push({
+      kind: 'static',
+      key: c.filter_key ?? c.key,
+      label: c.label,
+      icon,
+      iconClassName,
+      values: c.values as ReadonlyArray<FilterValue>,
+    });
+  } else if (c.kind === 'ref') {
     fields.push({
       kind: 'async',
       key: c.filter_key ?? c.key,

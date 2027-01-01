@@ -12,6 +12,7 @@ import type { ReactNode } from 'react';
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
 import { EntitySchemaTable, type EntitySchemaTableProps } from '../EntitySchemaTable';
+import { columnToFilterFields } from '../SchemaRender';
 
 interface Row {
   id: string;
@@ -127,5 +128,42 @@ describe("visibleColumns: 'all'", () => {
   it('keeps an explicit list as a list', () => {
     const listed = { ...SETTINGS, visibleColumns: ['name'] };
     expect(toggleColumn(listed, 'role', SCHEMA).visibleColumns).toEqual(['name', 'role']);
+  });
+});
+
+describe('grouping', () => {
+  const grouped = { ...SETTINGS, groupBy: 'role' };
+
+  it("groups by the row's own value", () => {
+    renderTable({ tableSettings: grouped });
+    expect(screen.getByText('Engineer', { selector: 'tr span' })).toBeInTheDocument();
+  });
+
+  it('groups by what the caller says a row falls under, at both levels', () => {
+    renderTable({
+      tableSettings: { ...grouped, subGroupBy: 'name' },
+      groupValue: (row, key) => (key === 'role' ? `Role: ${row.role}` : row.name[0]),
+    });
+    expect(screen.getByText('Role: Engineer')).toBeInTheDocument();
+    expect(screen.getByText('A')).toBeInTheDocument();
+  });
+});
+
+describe('a ref column', () => {
+  const column = { key: 'team', label: 'Team', type: 'text', kind: 'ref', filter_key: 'team.is' };
+  const values = [{ value: 'a', label: 'A' }];
+
+  it('offers its own values when it carries them, beside the text search', () => {
+    expect(columnToFilterFields({ ...column, values })).toMatchObject([
+      { kind: 'static', key: 'team.is', values },
+      { kind: 'text', key: 'team' },
+    ]);
+  });
+
+  it('still loads them from the server when it has somewhere to ask', () => {
+    expect(columnToFilterFields({ ...column, values, distinct_path: '/teams' })).toMatchObject([
+      { kind: 'async', key: 'team.is', distinctUrl: '/teams' },
+      { kind: 'text', key: 'team' },
+    ]);
   });
 });

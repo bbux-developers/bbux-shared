@@ -11,7 +11,6 @@ import {
   DropdownMenuContent,
   DropdownMenuTrigger,
   IconAction,
-  Input,
   Kbd,
   ModalPanel,
   Popover,
@@ -24,8 +23,8 @@ import {
   useModals,
 } from '@bbux/ui';
 import { useQuery } from '@tanstack/react-query';
-import { BarChart3, Dot, ListFilter, Plus, Search, Settings2 } from 'lucide-react';
-import { type ReactNode, useRef, useState } from 'react';
+import { BarChart3, Dot, ListFilter, Plus, Settings2 } from 'lucide-react';
+import { type ReactNode, useState } from 'react';
 import { ChartView, type RunCounts } from './chart-view';
 import { TableSettingsContent } from './display-options';
 import { FilterMenuItems } from './filter-popover';
@@ -41,8 +40,6 @@ export const LIST_SHORTCUTS = {
 export interface ListToolbarProps {
   title: string;
   total?: number;
-  /** A search box behind an icon. Without it, `/` opens the filter menu. */
-  search?: { label: string; value: string; onChange: (next: string) => void };
   filterFields?: ReadonlyArray<FilterField>;
   activeFilters?: ActiveFilters;
   onFiltersChange?: (next: ActiveFilters) => void;
@@ -54,6 +51,8 @@ export interface ListToolbarProps {
   /** Turns the chart button on: count(where) → total. */
   chartCount?: (where: Record<string, unknown>) => Promise<number>;
   chartBaseWhere?: Record<string, unknown>;
+  /** What the chart can slice by. Default: the filter fields. */
+  chartFields?: ReadonlyArray<FilterField>;
   chartDefinitionId?: string;
   newLabel?: string;
   onNew?: () => void;
@@ -81,7 +80,6 @@ const sameSettings = (a: TableSettings, b: TableSettings) =>
 export function ListToolbar({
   title,
   total,
-  search,
   filterFields = [],
   activeFilters = {},
   onFiltersChange,
@@ -91,6 +89,7 @@ export function ListToolbar({
   defaultSettings,
   chartCount,
   chartBaseWhere,
+  chartFields = filterFields,
   chartDefinitionId,
   newLabel = 'New',
   onNew,
@@ -101,10 +100,10 @@ export function ListToolbar({
   const { openModal } = useModals();
 
   const filtered = Object.keys(activeFilters).length > 0;
-  const noRows = total === 0 && !filtered && !search?.value;
+  const noRows = total === 0 && !filtered;
   const hasFilters = !noRows && filterFields.length > 0 && !!onFiltersChange;
   const hasSettings = !noRows && !!schema && !!tableSettings && !!onTableSettingsChange;
-  const hasChart = !noRows && !!chartCount && filterFields.some((f) => f.kind === 'static');
+  const hasChart = !noRows && !!chartCount && chartFields.some((f) => f.kind === 'static');
   const customised =
     !!schema &&
     !!tableSettings &&
@@ -128,7 +127,7 @@ export function ListToolbar({
       >
         <ChartView
           mode="count"
-          filterFields={filterFields}
+          filterFields={chartFields}
           count={chartCount}
           baseWhere={chartBaseWhere ?? {}}
           dateFields={dateFields(schema)}
@@ -142,9 +141,7 @@ export function ListToolbar({
   useKeyShortcuts(
     {
       [LIST_SHORTCUTS.filter.key.toLowerCase()]: hasFilters && (() => setFilterOpen((v) => !v)),
-      ...(search
-        ? {}
-        : { [LIST_SHORTCUTS.search.key]: hasFilters && (() => setFilterOpen(true)) }),
+      [LIST_SHORTCUTS.search.key]: hasFilters && (() => setFilterOpen(true)),
       [LIST_SHORTCUTS.display.key.toLowerCase()]:
         hasSettings && (() => setSettingsOpen((v) => !v)),
       [LIST_SHORTCUTS.chart.key.toLowerCase()]: hasChart && openChart,
@@ -155,7 +152,6 @@ export function ListToolbar({
 
   return (
     <div className="flex items-center gap-0.5">
-      {search && !noRows ? <SearchBox {...search} /> : null}
       <DropdownMenu open={filterOpen} onOpenChange={setFilterOpen}>
         <Tooltip>
           <TooltipTrigger asChild>
@@ -174,12 +170,8 @@ export function ListToolbar({
           </TooltipTrigger>
           <TooltipContent className="inline-flex items-center gap-1">
             Filter <Kbd>{LIST_SHORTCUTS.filter.key}</Kbd>
-            {search ? null : (
-              <>
-                <span className="text-text-subtle">or search</span>
-                <Kbd>{LIST_SHORTCUTS.search.key}</Kbd>
-              </>
-            )}
+            <span className="text-text-subtle">or search</span>
+            <Kbd>{LIST_SHORTCUTS.search.key}</Kbd>
           </TooltipContent>
         </Tooltip>
         <DropdownMenuContent
@@ -246,51 +238,6 @@ export function ListToolbar({
           testid="entity-new"
         />
       ) : null}
-    </div>
-  );
-}
-
-function SearchBox({ label, value, onChange }: NonNullable<ListToolbarProps['search']>) {
-  const [open, setOpen] = useState(false);
-  const ref = useRef<HTMLInputElement>(null);
-  const show = () => {
-    setOpen(true);
-    ref.current?.focus();
-  };
-  useKeyShortcuts({ [LIST_SHORTCUTS.search.key]: show });
-  if (!open && !value)
-    return (
-      <IconAction
-        label={label}
-        kbd={LIST_SHORTCUTS.search.key}
-        icon={<Search />}
-        onClick={show}
-      />
-    );
-  return (
-    <div className="relative w-56">
-      <Search
-        className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-text-subtle"
-        aria-hidden
-      />
-      <Input
-        ref={ref}
-        // biome-ignore lint/a11y/noAutofocus: the person just asked to search
-        autoFocus={open}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        onBlur={() => setOpen(false)}
-        onKeyDown={(e) => {
-          if (e.key !== 'Escape') return;
-          e.stopPropagation();
-          onChange('');
-          setOpen(false);
-          e.currentTarget.blur();
-        }}
-        placeholder={label}
-        aria-label={label}
-        className="h-8 pl-8"
-      />
     </div>
   );
 }
