@@ -21,6 +21,8 @@ export {
   useModals,
   useReturnFocus,
 } from './modal-context';
+export * from './app-layout';
+export * from './favicon';
 export * from './alert';
 export * from './avatar';
 export * from './badge';
