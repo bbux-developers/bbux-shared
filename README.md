@@ -49,6 +49,21 @@ each one by commit pseudo-version.
 go get github.com/bbux-developers/bbux-shared/packages/go/<name>@<commit>
 ```
 
+## Themes
+
+`@bbux/ui` holds the six themes, their colours (`theme.css`) and everything to choose one:
+
+```tsx
+<AppThemeProvider storageKey="my-app-theme">…</AppThemeProvider>  // theme + light/dark, replaces next-themes' provider
+<ThemePicker />                                                  // changes the theme and keeps it in this browser
+<ThemePicker value={saved} onChange={save} />                    // when it is also saved somewhere else
+<ModePicker />  <ModeMenuItems />                                // light / dark / system, as tabs or menu rows
+const { theme, setTheme } = useAppTheme();
+```
+
+Each app's `index.html` keeps a small script that reads `my-app-theme` and `theme` from localStorage
+and sets `data-theme` and `.dark` on `<html>`, so the first paint is already right.
+
 ## Go packages at a glance
 
 ```go

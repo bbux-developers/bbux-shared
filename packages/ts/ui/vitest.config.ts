@@ -8,6 +8,8 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     globals: true,
+    // Vitest empties css files unless told otherwise; a test reads the themes in this one.
+    css: { include: [/theme\.css/] },
     setupFiles: ['./src/test/setup.ts'],
   },
 });

@@ -22,6 +22,8 @@ export {
   useReturnFocus,
 } from './modal-context';
 export * from './app-layout';
+export * from './appearance';
+export * from './themes';
 export * from './favicon';
 export * from './alert';
 export * from './avatar';
